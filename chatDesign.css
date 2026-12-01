@@ -2466,3 +2466,23 @@ button.wl-sp-candidate {
         align-items: stretch;
     }
 }
+/* Panel background editor; no native panel layout rules. */
+.wl-cdm-panel-background-editor label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-block: 8px; }
+.wl-cdm-panel-background-editor input[type="text"] { flex: 1 1 220px; min-width: 0; }
+.wl-cdm-panel-background-editor details { margin-block: 10px; }
+.wl-cdm-panel-background-editor [data-panel-preview-host] { display: block; width: 100%; }
+.wl-cdm-panel-background-editor summary label { display: inline-flex; margin-block: 3px; }
+.wl-cdm-panel-background-editor input[type="text"],
+.wl-cdm-panel-background-editor select,
+.wl-cdm-panel-background-editor button {
+    font: inherit;
+    color: inherit;
+    border: 1px solid var(--bd-border, #888);
+    border-radius: 5px;
+    padding: 6px 9px;
+    background: var(--bd-surface-2, var(--SmartThemeBlurTintColor, transparent));
+    max-width: 100%;
+}
+.wl-cdm-panel-background-editor .wl-cdm-field-hint { color: inherit; opacity: .75; margin-block: 8px; line-height: 1.5; }
+.wl-cdm-panel-background-editor [data-panel-preview-host] { margin-bottom: 12px; }
+

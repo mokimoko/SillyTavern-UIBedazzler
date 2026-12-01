@@ -13,6 +13,12 @@ const SIDE_BUTTON_STYLES = Object.freeze({
     'edge-tabs': { label: 'Edge Tabs', bodyClass: 'bd-side-buttons-edge-tabs' },
     'soft-tiles': { label: 'Soft Tiles', bodyClass: 'bd-side-buttons-soft-tiles' },
     halo: { label: 'Halo', bodyClass: 'bd-side-buttons-halo' },
+    enamel: { label: 'Enamel', bodyClass: 'bd-side-buttons-enamel' },
+    'cut-crystal': { label: 'Cut Crystal', bodyClass: 'bd-side-buttons-cut-crystal' },
+    'ribbon-tabs': { label: 'Ribbon Tabs', bodyClass: 'bd-side-buttons-ribbon-tabs' },
+    porcelain: { label: 'Porcelain', bodyClass: 'bd-side-buttons-porcelain' },
+    keycaps: { label: 'Keycaps', bodyClass: 'bd-side-buttons-keycaps' },
+    filmstrip: { label: 'Filmstrip', bodyClass: 'bd-side-buttons-filmstrip' },
 });
 let appliedStyleId = null;
 

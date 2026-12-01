@@ -10,9 +10,11 @@
 import { extension_settings } from '../../../../../extensions.js';
 import { saveSettingsDebounced } from '../../../../../../script.js';
 import { MODULE_NAME } from '../settings.js';
+import { attachDesignVisibility } from '../design/designVisibility.js';
+import { choosePersonaImage } from '../design/personaImages.js';
 import {
     hexToRgb, rgbToHex, parseRgba,
-    extractColorsFromImage, uploadBannerImage,
+    extractColorsFromImage,
     escapeCSSName, injectStyleElement, clearStyleElement,
     normalizeBannerUrl, serializeCssUrl,
 } from '../design/designUtils.js';
@@ -133,7 +135,9 @@ export function renderDesignTab(pane) {
     }
     const design = { ...migration.design };
     design.bannerUrl = normalizeBannerUrl(design.bannerUrl);
-    const isStillCurrent = () => pane.isConnected && getCurrentPersonaAvatar() === avatar;
+    const renderToken = {}; pane._bdPersonaDesignRender = renderToken;
+    let bannerRevision = 0;
+    const isStillCurrent = () => pane.isConnected && pane._bdPersonaDesignRender === renderToken && getCurrentPersonaAvatar() === avatar;
     const updateRenderedPersona = updates => updatePersonaDesignForAvatar(avatar, personaName, updates);
 
     const boxParsed = parseRgba(design.boxColor) || (design.boxColor?.startsWith('#') ? { ...hexToRgb(design.boxColor), a: 0.5 } : null);
@@ -209,12 +213,11 @@ export function renderDesignTab(pane) {
                 <div id="wl-pd-banner-custom-row" style="display: ${design.bannerMode === 'custom' ? '' : 'none'}">
                     <div class="wl-cd-banner-custom-controls">
                         <button id="wl-pd-banner-upload" class="menu_button">
-                            <i class="fa-solid fa-upload"></i> Upload Image
+                            <i class="fa-solid fa-images"></i> Choose / upload image
                         </button>
                         <span class="wl-cd-banner-or">or</span>
                         <input type="text" id="wl-pd-banner-url" class="text_pole" placeholder="Paste image URL" />
                     </div>
-                    <input type="file" id="wl-pd-banner-file-input" accept="image/*" style="display:none" />
                 </div>
 
                 <div id="wl-pd-banner-position-row" style="display: ${design.bannerMode ? '' : 'none'}">
@@ -245,6 +248,7 @@ export function renderDesignTab(pane) {
     const bannerUrlInput = pane.querySelector('#wl-pd-banner-url');
     if (bannerUrlInput) bannerUrlInput.value = design.bannerUrl || '';
 
+    attachDesignVisibility(pane, { label: 'persona', isCurrent: isStillCurrent });
     wireDesignEffects(pane, updateRenderedPersona, isStillCurrent);
 
     // Name color
@@ -315,6 +319,7 @@ export function renderDesignTab(pane) {
     // Banner mode radio
     pane.querySelectorAll('input[name="wl-pd-banner-mode"]').forEach(radio => {
         radio.addEventListener('change', () => {
+            bannerRevision++;
             const mode = radio.value || null;
             pane.querySelector('#wl-pd-banner-custom-row').style.display = mode === 'custom' ? '' : 'none';
             pane.querySelector('#wl-pd-banner-position-row').style.display = mode ? '' : 'none';
@@ -327,7 +332,9 @@ export function renderDesignTab(pane) {
     });
 
     // Banner custom URL
+    bannerUrlInput?.addEventListener('input', () => { bannerRevision++; });
     bannerUrlInput?.addEventListener('change', function () {
+        bannerRevision++;
         const raw = this.value.trim();
         const safeUrl = normalizeBannerUrl(raw);
         if (raw && !safeUrl) toastr.warning('Use an http(s) or relative image URL.', 'Design');
@@ -335,36 +342,17 @@ export function renderDesignTab(pane) {
         updateRenderedPersona({ bannerUrl: safeUrl || null });
     });
 
-    // Banner file upload
-    const fileInput = pane.querySelector('#wl-pd-banner-file-input');
-    pane.querySelector('#wl-pd-banner-upload')?.addEventListener('click', () => fileInput?.click());
-    fileInput?.addEventListener('change', async () => {
-        const file = fileInput.files?.[0];
-        if (!file) return;
-
-        const uploadBtn = pane.querySelector('#wl-pd-banner-upload');
-        uploadBtn.disabled = true;
-        uploadBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Uploading...';
-
+    // Shared popup, with explicit persona ownership and the existing flat banner storage.
+    pane.querySelector('#wl-pd-banner-upload')?.addEventListener('click', async () => {
+        const token = ++bannerRevision;
+        const guard = () => isStillCurrent() && token === bannerRevision
+            && pane.querySelector('input[name="wl-pd-banner-mode"]:checked')?.value === 'custom';
         try {
-            const uploadedFilename = await uploadBannerImage(file, personaName || 'persona');
-            const displayUrl = `user/images/banners/${uploadedFilename}`;
-            if (!isStillCurrent()) return;
-
-            updatePersonaDesignForAvatar(avatar, personaName, { bannerUrl: displayUrl });
-
-            const urlInput = pane.querySelector('#wl-pd-banner-url');
-            if (urlInput) urlInput.value = displayUrl;
-
-            toastr.success('Banner image uploaded.', 'Design');
-        } catch (err) {
-            log('Banner upload failed:', err);
-            toastr.error('Failed to upload banner image.', 'Design');
-        } finally {
-            uploadBtn.disabled = false;
-            uploadBtn.innerHTML = '<i class="fa-solid fa-upload"></i> Upload Image';
-            fileInput.value = '';
-        }
+            const url = await choosePersonaImage({ avatar, isCurrent: guard });
+            if (!url || !guard()) return;
+            updateRenderedPersona({ bannerUrl: url });
+            bannerUrlInput.value = url;
+        } catch (error) { toastr.error(error.message || 'Could not open persona images.', 'Banner images'); }
     });
 
     // Banner position slider
@@ -377,6 +365,7 @@ export function renderDesignTab(pane) {
 
     // Reset
     pane.querySelector('#wl-pd-reset-design')?.addEventListener('click', () => {
+        bannerRevision++;
         const avatarKey = avatar;
         if (avatarKey) {
             const settings = extension_settings[MODULE_NAME];

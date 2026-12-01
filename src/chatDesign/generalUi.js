@@ -1,5 +1,6 @@
 // Character-scoped styling for interface chrome outside individual messages.
 
+import { buildPanelBackgroundCSS, getCharacterPanelImage } from './panelBackground.js';
 import { resolveStyleTargets } from './storage.js';
 import { cleanAvatar } from '../design/designUtils.js';
 import { getAppearanceAvatar } from './chatScope.js';
@@ -48,7 +49,7 @@ function signedPixelTerm(value) {
 }
 
 /** Build interface chrome for one resolved style. */
-export function buildGeneralUiCSS(style) {
+export function buildGeneralUiCSS(style, { panelImage = '' } = {}) {
     const source = style.properties || {};
     const p = style.uiSection === 'integrations'
         ? {
@@ -357,39 +358,47 @@ ${interactiveIcons} {
     const guidedGenerationsCSS = buildGuidedGenerationsCSS(p);
     if (guidedGenerationsCSS) sections.push(guidedGenerationsCSS);
 
+    if (style.uiSection !== 'integrations') {
+        const panelCSS = buildPanelBackgroundCSS(source.panelBackground, panelImage);
+        if (panelCSS) sections.push(panelCSS);
+    }
     return sections.join('\n\n');
+}
+
+/** Shared winner selection for rendering and the character override prerequisite message. */
+export function resolveGeneralUiStyle(styles, activeChar, section = 'native') {
+    const candidates = styles.filter(style => style.enabled !== false && style.element === 'generalUi'
+        && (section === 'integrations' ? style.uiSection === 'integrations' : style.uiSection !== 'integrations'));
+    let winner = null;
+    let bestScore = -1;
+    for (const style of candidates) {
+        let score = style.isDefault ? 0 : -1;
+        if (activeChar && (style.assignedCharacters || []).some(avatar => cleanAvatar(avatar) === activeChar)) {
+            score = 3;
+        } else if ((style.assignedVerses || []).length > 0) {
+            const inVerse = resolveStyleTargets(style)
+                .some(target => target.charAvatar && cleanAvatar(target.charAvatar) === activeChar);
+            if (inVerse) score = 1;
+        }
+        if (score > bestScore) {
+            bestScore = score;
+            winner = style;
+        }
+    }
+    return winner;
 }
 
 /** Resolve character-scoped UI chrome; persona changes intentionally do not participate. */
 export function buildActiveGeneralUiCSS(styles) {
     const activeChar = getAppearanceAvatar() || null;
-    const resolveWinner = candidates => {
-        let winner = null;
-        let bestScore = -1;
-        for (const style of candidates) {
-            let score = style.isDefault ? 0 : -1;
-            if (activeChar && (style.assignedCharacters || []).some(avatar => cleanAvatar(avatar) === activeChar)) {
-                score = 3;
-            } else if ((style.assignedVerses || []).length > 0) {
-                const inVerse = resolveStyleTargets(style)
-                    .some(target => target.charAvatar && cleanAvatar(target.charAvatar) === activeChar);
-                if (inVerse) score = 1;
-            }
-            if (score > bestScore) {
-                bestScore = score;
-                winner = style;
-            }
-        }
-        return winner;
-    };
 
     const sections = [];
-    const nativeWinner = resolveWinner(styles.filter(style =>
-        style.element === 'generalUi' && style.uiSection !== 'integrations'));
-    const integrationWinner = resolveWinner(styles.filter(style =>
-        style.element === 'generalUi' && style.uiSection === 'integrations'));
+    const nativeWinner = resolveGeneralUiStyle(styles, activeChar);
+    const integrationWinner = resolveGeneralUiStyle(styles, activeChar, 'integrations');
     if (nativeWinner) {
-        const css = buildGeneralUiCSS(nativeWinner);
+        const css = buildGeneralUiCSS(nativeWinner, {
+            panelImage: nativeWinner.properties?.panelBackground?.mode === 'custom' ? getCharacterPanelImage(activeChar) : '',
+        });
         if (css) sections.push(`/* General UI: ${nativeWinner.name} */\n${css}`);
     }
     if (integrationWinner) {

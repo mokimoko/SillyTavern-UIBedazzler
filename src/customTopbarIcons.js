@@ -1,11 +1,14 @@
 // Named custom top-bar icon sets, stored in the shared Bedazzler sidecar.
 
 import { getContext } from '../../../../extensions.js';
+import { normalizeCustomIconColor, packedCustomIconRendering } from './customIconColors.js';
 import {
     ensureSidecarLoaded,
     getSection,
     onSidecarLoaded,
     scheduleSave,
+    flushSidecar,
+    getPersistedSection,
 } from './sidecar.js';
 import {
     injectStyleElement,
@@ -14,6 +17,18 @@ import {
 } from './design/designUtils.js';
 
 export const CUSTOM_TOPBAR_SET_ID = 'custom';
+export function customTopbarRevision(set) {
+    const stable = value => Array.isArray(value) ? value.map(stable) : value && typeof value === 'object'
+        ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value;
+    return JSON.stringify(stable(set));
+}
+
+const externalChanges = new Set();
+const libraryChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('uibedazzler-icon-library-v1') : null;
+let publishedSets = null;
+libraryChannel?.addEventListener('message', event => {
+    if (Array.isArray(event.data?.ids)) for (const id of event.data.ids) if (typeof id === 'string') externalChanges.add(id);
+});
 
 export const CUSTOM_TOPBAR_HOVER_PRESETS = Object.freeze([
     Object.freeze({ id: 'none', label: 'None' }),
@@ -176,11 +191,35 @@ export function setCustomTopbarHover(setId, hover) {
 export function setCustomTopbarSlot(setId, slotId, entry) {
     const set = ensureStore().sets[setId];
     if (!set || !CUSTOM_TOPBAR_SLOTS.some(slot => slot.id === slotId)) return false;
+    if (entry?.color != null && !normalizeCustomIconColor(entry.color)) return false;
     if (entry) set.slots[slotId] = entry;
     else delete set.slots[slotId];
     scheduleSave();
     emitLibraryChanged();
     return true;
+}
+
+/** Retint existing custom slots in one named set without changing their assets. */
+export function setCustomTopbarColors(setId, color = '') {
+    const set = ensureStore().sets[setId];
+    const tint = normalizeCustomIconColor(color);
+    if (!set || (color !== '' && !tint)) return false;
+    let changed = 0;
+    for (const slot of CUSTOM_TOPBAR_SLOTS) {
+        const entry = set.slots[slot.id];
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+        const next = { ...entry, render: 'tint' };
+        if (tint) next.color = tint;
+        else delete next.color;
+        if (customTopbarRevision(entry) === customTopbarRevision(next)) continue;
+        set.slots[slot.id] = next;
+        changed++;
+    }
+    if (changed) {
+        scheduleSave();
+        emitLibraryChanged();
+    }
+    return changed;
 }
 
 export function clearCustomTopbarSet(setId) {
@@ -190,10 +229,6 @@ export function clearCustomTopbarSet(setId) {
     scheduleSave();
     emitLibraryChanged();
     return true;
-}
-
-function cleanPackRender(value) {
-    return value === 'original' ? 'original' : 'tint';
 }
 
 function normalizePackIconPath(value) {
@@ -272,21 +307,21 @@ export async function exportCustomTopbarSetForPack(setId) {
     for (const slot of CUSTOM_TOPBAR_SLOTS) {
         const entry = set.slots[slot.id];
         if (!entry) continue;
-        const render = cleanPackRender(entry.render);
+        const rendering = packedCustomIconRendering(entry);
         if (entry.source === 'iconify') {
             if (!iconifyIconUrl(entry.value)) throw new Error(`Invalid Iconify value in ${slot.label}.`);
-            resource.slots[slot.id] = { source: 'iconify', value: String(entry.value).toLowerCase(), render };
+            resource.slots[slot.id] = { source: 'iconify', value: String(entry.value).toLowerCase(), ...rendering };
             continue;
         }
         if (entry.source === 'svg') {
             const value = sanitizeCustomSvg(entry.value);
             if (!value) throw new Error(`Invalid SVG in ${slot.label}.`);
-            resource.slots[slot.id] = { source: 'svg', value, render };
+            resource.slots[slot.id] = { source: 'svg', value, ...rendering };
             continue;
         }
         const portableValue = normalizeBannerUrl(entry.value);
         if (/^https?:\/\//i.test(portableValue)) {
-            resource.slots[slot.id] = { source: 'url', value: portableValue, render };
+            resource.slots[slot.id] = { source: 'url', value: portableValue, ...rendering };
             continue;
         }
         const value = normalizePackIconPath(entry.value);
@@ -299,7 +334,7 @@ export async function exportCustomTopbarSetForPack(setId) {
         const detected = sniffPackRasterFormat(data);
         if (!format || detected !== format) throw new Error(`${slot.label}'s image format could not be verified.`);
         const archivePath = `icons/${slot.id}.${format === 'jpeg' ? 'jpg' : format}`;
-        resource.slots[slot.id] = { source: 'archive', path: archivePath, format, render };
+        resource.slots[slot.id] = { source: 'archive', path: archivePath, format, ...rendering };
         files.push({ path: archivePath, data });
     }
     return { resource, files };
@@ -311,7 +346,9 @@ function validatePackedIconResource(resource, entries) {
     const name = String(resource.name || '').trim().slice(0, 80);
     if (!name) throw new Error('The custom icon set needs a name.');
     const baseSet = String(resource.baseSet || 'default').trim().slice(0, 80) || 'default';
-    const hover = HOVER_PRESET_IDS.has(resource.hover) ? resource.hover : 'none';
+    const hover = resource.hover || 'none';
+    if (!HOVER_PRESET_IDS.has(hover)) throw new Error('Unsupported custom icon hover effect.');
+    if (!'default pepicons freehand tabler lucide remix-line remix-fill pixel cyber sl-pixel historical glyphs-poly stickies'.split(' ').includes(baseSet)) throw new Error('Unsupported custom icon base set. Choose an available built-in base.');
     if (!resource.slots || typeof resource.slots !== 'object' || Array.isArray(resource.slots)) throw new Error('The custom icon slots are invalid.');
 
     const allowedSlots = new Map(CUSTOM_TOPBAR_SLOTS.map(slot => [slot.id, slot]));
@@ -320,18 +357,18 @@ function validatePackedIconResource(resource, entries) {
     for (const [slotId, rawEntry] of Object.entries(resource.slots)) {
         const slot = allowedSlots.get(slotId);
         if (!slot || !rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) throw new Error(`Invalid custom icon slot: ${slotId}`);
-        const render = cleanPackRender(rawEntry.render);
+        const rendering = packedCustomIconRendering(rawEntry);
         if (rawEntry.source === 'iconify') {
             if (!iconifyIconUrl(rawEntry.value)) throw new Error(`Invalid Iconify value in ${slot.label}.`);
-            slots[slotId] = { source: 'iconify', value: String(rawEntry.value).toLowerCase(), render };
+            slots[slotId] = { source: 'iconify', value: String(rawEntry.value).toLowerCase(), ...rendering };
         } else if (rawEntry.source === 'svg') {
             const value = sanitizeCustomSvg(rawEntry.value);
             if (!value) throw new Error(`Invalid SVG in ${slot.label}.`);
-            slots[slotId] = { source: 'svg', value, render };
+            slots[slotId] = { source: 'svg', value, ...rendering };
         } else if (rawEntry.source === 'url') {
             const value = normalizeBannerUrl(rawEntry.value);
             if (!/^https?:\/\//i.test(value)) throw new Error(`${slot.label} must use a portable http(s) URL.`);
-            slots[slotId] = { source: 'url', value, render };
+            slots[slotId] = { source: 'url', value, ...rendering };
         } else if (rawEntry.source === 'archive') {
             const path = String(rawEntry.path || '').replace(/\\/g, '/');
             if (!/^icons\/[a-z0-9][a-z0-9._-]*\.(?:bmp|gif|jpe?g|png|webp)$/i.test(path)) throw new Error(`Unsafe icon resource path in ${slot.label}.`);
@@ -340,7 +377,7 @@ function validatePackedIconResource(resource, entries) {
             const expected = packRasterFormat(path, rawEntry.format ? `image/${rawEntry.format}` : '');
             const detected = sniffPackRasterFormat(data);
             if (!expected || detected !== expected) throw new Error(`Image type mismatch in ${slot.label}.`);
-            uploads.push({ slotId, data, format: detected, render });
+            uploads.push({ slotId, data, format: detected, ...rendering });
         } else {
             throw new Error(`Unsupported icon source in ${slot.label}.`);
         }
@@ -351,29 +388,64 @@ function validatePackedIconResource(resource, entries) {
 /** Validate all entries first, then upload packed rasters; the sidecar is untouched. */
 export async function prepareCustomTopbarSetFromPack(resource, entries) {
     const prepared = validatePackedIconResource(resource, entries);
+    // Decode every raster before the first upload; a PNG signature alone is not validation.
     for (const upload of prepared.uploads) {
-        const value = await uploadPackedRaster(upload.data, upload.format, upload.slotId);
-        prepared.slots[upload.slotId] = { source: 'url', value, render: upload.render };
+        let bitmap;
+        try {
+            bitmap = await createImageBitmap(new Blob([upload.data], { type: `image/${upload.format}` }));
+            if (!bitmap.width || !bitmap.height || bitmap.width * bitmap.height > 24 * 1024 * 1024) throw new Error('Image dimensions exceed the supported limit.');
+        } catch (error) { throw new Error(`Invalid or corrupt image in ${upload.slotId}. No assets were uploaded. ${error.message || error}`); }
+        finally { bitmap?.close(); }
+    }
+    let uploaded = 0;
+    try {
+        for (const upload of prepared.uploads) {
+            const value = await uploadPackedRaster(upload.data, upload.format, upload.slotId);
+            prepared.slots[upload.slotId] = { source: 'url', value, ...packedCustomIconRendering(upload) };
+            uploaded++;
+        }
+    } catch (error) {
+        throw new Error(`Icon preparation failed; no saved set changed. ${uploaded} uploaded image(s) may remain unused. ${error.message || error}`);
     }
     delete prepared.uploads;
     return prepared;
 }
 
-/** Install a prepared set with a fresh ID. No default or character assignment is changed. */
-export async function installCustomTopbarSetFromPack(prepared, { name = '', replaceSetId = '' } = {}) {
+/** Replace a reviewed composition under its existing ID; assignments remain intact. */
+export async function installCustomTopbarSetFromPack(prepared, { name = '', replaceSetId = '', expectedRevision = '' } = {}) {
     await ensureSidecarLoaded();
     const store = ensureStore();
-    const cleanName = String(name || prepared?.name || '').trim().slice(0, 80);
+    const prior = replaceSetId ? getCustomTopbarSet(replaceSetId) : null;
+    const expectedDurable = customTopbarRevision(getPersistedSection('customTopbarIcons')?.sets?.[replaceSetId] || null);
+    if (replaceSetId && (!prior || externalChanges.has(replaceSetId) || !expectedRevision || customTopbarRevision(prior) !== expectedRevision)) {
+        throw new Error('The destination changed, was renamed or deleted after review (possibly in another tab). Reopen a current library and review again.');
+    }
+    const cleanName = String(replaceSetId ? prior.name : name || prepared?.name || '').trim().slice(0, 80);
     if (!cleanName || !prepared?.slots) throw new Error('The prepared custom icon set is invalid.');
-    if (replaceSetId && store.sets[replaceSetId]) delete store.sets[replaceSetId];
-    const id = makeSetId();
-    store.sets[id] = normalizeSet({
-        name: cleanName,
-        baseSet: prepared.baseSet,
-        hover: prepared.hover,
-        slots: prepared.slots,
-    }, id);
+    const collision = findCustomTopbarSetByName(cleanName);
+    if (collision && collision.id !== replaceSetId) throw new Error('An icon set already uses that name. Import with a new name or explicitly choose an update destination.');
+    const id = replaceSetId || makeSetId();
+    const next = normalizeSet({ name: cleanName, baseSet: prepared.baseSet, hover: prepared.hover, slots: structuredClone(prepared.slots) }, id);
+    const nextRevision = customTopbarRevision(next);
+    store.sets[id] = next;
     scheduleSave();
+    try {
+        await flushSidecar({ strict: true, validateSaved(saved) {
+            if (replaceSetId && customTopbarRevision(saved?.customTopbarIcons?.sets?.[replaceSetId] || null) !== expectedDurable) throw new Error('The saved destination changed after review. Reopen and review again.');
+            if (!replaceSetId && Object.entries(saved?.customTopbarIcons?.sets || {}).some(([savedId, set]) => savedId !== id && String(set?.name || '').trim().toLocaleLowerCase() === cleanName.toLocaleLowerCase())) throw new Error('Another saved icon set now uses that name. Review again.');
+            if (customTopbarRevision(getCustomTopbarSet(id)) !== nextRevision) throw new Error('The local destination changed during preparation. Review again.');
+        } });
+    } catch (error) {
+        // Do not undo a newer local edit made while persistence was in flight.
+        if (customTopbarRevision(getCustomTopbarSet(id)) === nextRevision) {
+            if (prior) store.sets[id] = prior; else delete store.sets[id];
+            scheduleSave();
+            emitLibraryChanged();
+            try { await flushSidecar({ strict: true }); }
+            catch { throw new Error('Icon save failed. Prior composition restored in memory; disk recovery is pending. Uploaded images may remain unused. Save again before closing.'); }
+        }
+        throw new Error(`Icon save failed; prior or newer composition retained. Review the current library. Uploaded images may remain unused. ${error.message || error}`);
+    }
     emitLibraryChanged();
     return id;
 }
@@ -438,17 +510,23 @@ function entryRule(slot, entry) {
     background-repeat: no-repeat !important;
     background-position: center !important;
     background-size: contain !important;
+    ${slot.id === 'api' ? 'box-shadow: inset 0 -2px currentColor !important;' : ''}
     -webkit-mask: none !important;
     mask: none !important;
 }`;
     }
-    return `${selector} {
+    const color = normalizeCustomIconColor(entry.color);
+    // Keep the connection indicator in host currentColor even for a fixed tint.
+    const statusRule = slot.id === 'api' && color
+        ? 'body.bd-topbar-custom.bd-topbar-custom #API-status-top { box-shadow: inset 0 -2px currentColor !important; }\n'
+        : '';
+    return `${statusRule}${selector} {
     content: "" !important;
     display: inline-block !important;
     width: 1em !important;
     height: 1em !important;
     vertical-align: -0.125em !important;
-    background: currentColor !important;
+    background: ${color || 'currentColor'} !important;
     -webkit-mask: ${image} no-repeat center / contain !important;
     mask: ${image} no-repeat center / contain !important;
 }`;
@@ -479,6 +557,7 @@ ${hoverSelectors} {
 }
 @media (prefers-reduced-motion: reduce) {
     ${selectors} { transition: none !important; }
+    ${hoverSelectors} { transform: none !important; }
 }`;
 }
 
@@ -505,6 +584,12 @@ export function refreshCustomTopbarIcons() {
 }
 
 function emitLibraryChanged() {
+    const current = Object.fromEntries(Object.entries(ensureStore().sets).map(([id, set]) => [id, customTopbarRevision(set)]));
+    if (publishedSets) {
+        const ids = [...new Set([...Object.keys(publishedSets), ...Object.keys(current)])].filter(id => publishedSets[id] !== current[id]);
+        if (ids.length) libraryChannel?.postMessage({ ids });
+    }
+    publishedSets = current;
     resolvedIconUrlCache.clear();
     customTopbarCssCache.clear();
     refreshCustomTopbarIcons();

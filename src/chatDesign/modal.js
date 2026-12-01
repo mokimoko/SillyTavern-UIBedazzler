@@ -1,3 +1,5 @@
+import { renderPanelBackgroundEditor, wirePanelBackgroundEditor } from './panelBackgroundEditor.js';
+import { getStyleImageCharacters } from '../design/characterImageScope.js';
 import { resolveScrollbarStyle } from './scrollbarStyle.js';
 // src/chatDesign/modal.js
 // Chat Design — Popup modal UI
@@ -3095,6 +3097,10 @@ function renderGeneralUiProps(p, activeSection) {
     `;
 
     const sections = {
+        'panel-backgrounds': {
+            content: renderPanelBackgroundEditor(p.panelBackground),
+            hint: 'Background images for native drawer shells only. Other theme and extension styling is preserved.',
+        },
         'top-bar': {
             content: topBarFields,
             hint: 'Shape, layout, surface, and border for SillyTavern/TauriTavern\'s top controls. Icon presentation is under Icons → Top Bar Styling.',
@@ -4181,6 +4187,13 @@ function wirePropertyInputs(container, style) {
     const props = container.querySelector('#wl-cdm-props');
     if (!props) return;
     compactPropertyFields(props);
+    wirePanelBackgroundEditor(props, {
+        getValue: () => style.properties.panelBackground,
+        getCharacters: () => getStyleImageCharacters(style, getContext().characters || []),
+        save: value => updateEditorProperty(style, 'panelBackground', value),
+        refresh: refreshChatDesignCSSDebounced,
+        isCurrent: () => getStyleById(style.id) === style && editingStyleId === style.id,
+    });
     wireTextTags(container, style, {
         save: entries => updateEditorProperty(style, 'textTags', entries),
         rerender: () => rerenderPropertiesPanel(container, style),

@@ -4,6 +4,29 @@ Earlier releases were not recorded here.
 
 ## Unreleased
 
+## 0.1.13 — 2026-12-01
+
+- Fixed hover flashes on Porcelain, Keycaps, and Enamel Side Buttons. Default, Keycaps, Enamel, and Ribbon Tabs now keep a steady hover target at the button edges.
+- Added Enamel, Cut Crystal, Ribbon Tabs, Porcelain, Keycaps, and Filmstrip Side Button styles. All six follow the active ST theme, support vertical and horizontal strips, and work with global and per-character style choices. Finishes use CSS with reduced-motion support and no additional background processing.
+- Enabled practical character/group image deletion through the existing sprite endpoint only after repeated native all-file inventories report a single matching stem. Added directory/link/account and shared-avatar-folder checks, confirmation-time byte/metadata fingerprints, fresh rechecks, cooperating-tab locks, and post-delete verification. Existing filenames can qualify without migration; new imports already use UUIDs. Image-only listings, collisions, changed files and unavailable reads block deletion. No host delete permission or backend change is needed; external-process races remain explicitly disclosed.
+- Persona image deletion retains the exact full-filename endpoint and now rechecks confirmed bytes. Known references, shared/unowned/external files remain protected; failed or uncertain deletion is reported without extension retries, and no image hiding is used.
+- Added the Styles-style eye control to character (classic/expanded) and persona Design editing. It hides/shows the mounted editor without rebuilding fields, preserves drafts and scroll, and restores keyboard focus; Escape returns to the editor while inspecting.
+- Matched persona Design's image chooser to the character popup using explicit persona indexing and its existing flat user/images/banners storage. Existing assigned images remain available; secure uploads use unique filenames and captured-persona guards, without character-folder ownership assumptions or automatic migration.
+- Simplified character panel-image controls by removing persistent helper/readiness copy; inactive overrides show actionable feedback only when an image is assigned. Compacted the image-library header to a single title and smaller spacing, preserving error feedback and selection behavior.
+- Added current-set bulk Theme color and Custom color actions to custom icon management, alongside individual custom tint selection. Original image/SVG sources and other sets are preserved; fixed tints persist in the sidecar and portable icon packs. API connection status keeps its host color indicator.
+- Scoped character Design image pickers to that card and Chat Design pickers to explicitly checked characters on the style. Default and verse assignments no longer broaden the library browser. External uploads stay bound to an eligible selected card.
+- Replaced the unowned shared-upload browser with Assigned images, showing only explicit banner/panel references for the selected character. Existing files and saved image URLs are preserved; changes to style membership invalidate stale picker selections and uploads.
+- Matched the image picker to UIBedazzler’s modal surfaces, header/close controls, scrolling body and persistent action footer. Added compact image tiles, source links, search, readable selection labels, keyboard focus restoration and responsive layout.
+- Fixed General UI’s Choose image button silently returning when no library character was selected. It now opens the picker directly, with the active appearance character preselected and character selection inside the picker; Existing uploads can be reused without choosing a library owner.
+- Added clear Character Design feedback when a panel-image override is inactive because Chat Design is off, the winning General UI style uses theme backgrounds, or all panels are disabled. No assignments or enable settings are changed automatically.
+- Connected guarded image uploads/copies to the Sprite Variations bridge’s read-only active capability. Unavailable protection or missing library ownership is explained beside the controls.
+- Added native drawer background images under General UI, with shared and per-panel images, fit, position, tint, attachment and an isolated preview. Use theme leaves panel backgrounds unchanged; character Design can replace only the image on enabled panels.
+- Added a reusable character banner/panel image picker with combined libraries and explicit Existing uploads selection/copy. Legacy URLs remain valid and clearing an assignment retains files. New library uploads remain gated pending verification of active Sprite Variations protection; persona banners are unchanged.
+- Added icon-only portable pack export and explicit Import as new / Update existing icon-set destinations. Update review shows additions, changes, Return to base removals, base/hover changes and destination identity; updates keep the existing name, ID and global/character assignments.
+- Added optimistic local/durable target checks, strict sidecar save reporting, rollback/recovery, and disjoint sidecar-change merging for reviewed icon imports. Cancellation during image preparation leaves metadata unchanged; unused uploads are reported. Icon-only imports never replace unrelated style categories.
+- Validate archived raster decoding before uploads. Original-color API icons retain a theme-colored status underline; reduced motion suppresses custom hover movement.
+
+
 ## 0.1.12 — 2026-11-15
 
 - Added horizontal Side Buttons with sideways scrolling and drag grips at each end. Choose the orientation in extension settings or Chat Design.

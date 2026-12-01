@@ -198,16 +198,17 @@ export async function buildStylePackArchive(packName, {
     includeMatchingTheme = false,
     themeName = '',
     notes = '',
+    iconOnly = false,
 } = {}) {
     const name = cleanName(packName);
     const cleanPackNotes = cleanNotes(notes);
-    const matching = getAllStyles().filter(style => STYLE_PACK_ELEMENT_SET.has(style.element) && style.name === name);
+    const matching = iconOnly ? [] : getAllStyles().filter(style => STYLE_PACK_ELEMENT_SET.has(style.element) && style.name === name);
     const counts = new Map();
     for (const style of matching) {
         const category = styleCategoryKey(style);
         counts.set(category, (counts.get(category) || 0) + 1);
     }
-    if (matching.length < 2 || [...counts.values()].some(count => count !== 1)) throw new Error('Choose a name shared by at least two unambiguous style categories.');
+    if ((!iconOnly && matching.length < 2) || (iconOnly && !customTopbarSetId) || [...counts.values()].some(count => count !== 1)) throw new Error('Choose a name shared by at least two unambiguous style categories.');
 
     const manifest = {
         format: STYLE_PACK_FORMAT,
@@ -228,7 +229,7 @@ export async function buildStylePackArchive(packName, {
         manifest.resources = { customTopbarIcons: iconExport.resource };
         files.push(...iconExport.files);
     }
-    const selectedThemeName = String(themeName || '').trim() || (includeMatchingTheme ? name : '');
+    const selectedThemeName = iconOnly ? '' : String(themeName || '').trim() || (includeMatchingTheme ? name : '');
     if (selectedThemeName) {
         const themeExport = await exportThemeForStylePack(selectedThemeName);
         manifest.resources = { ...(manifest.resources || {}), theme: themeExport.resource };
@@ -256,7 +257,7 @@ export function getStylePackCollisions(pack, destinationName = pack.name) {
     const styles = getAllStyles().filter(style => normalizeName(style.name) === name && STYLE_PACK_ELEMENT_SET.has(style.element));
     return {
         styleIds: styles.filter(style => categorySet.has(styleCategoryKey(style))).map(style => style.id),
-        packStyleIds: styles.map(style => style.id),
+        packStyleIds: pack.styles.length ? styles.map(style => style.id) : [],
         iconSet: pack.resources.customTopbarIcons
             ? findCustomTopbarSetByName(pack.resources.customTopbarIcons.name)
             : null,
@@ -285,6 +286,7 @@ export async function applyPreparedStylePack(prepared, {
     replaceStyles = false,
     iconSetName = prepared.customTopbarIcons?.name || '',
     replaceIconSetId = '',
+    expectedIconRevision = '',
     themeName = prepared.theme?.name || '',
     replaceTheme = false,
 } = {}) {
@@ -298,7 +300,8 @@ export async function applyPreparedStylePack(prepared, {
     if (prepared.customTopbarIcons) {
         cleanName(iconSetName, 'Custom icon set');
         if (iconCollision && iconCollision.id !== replaceIconSetId) throw new Error('A custom icon set already uses that name. Choose Rename or Replace.');
-        if (!iconCollision && replaceIconSetId) throw new Error('The custom icon set changed after review. Review its collision again.');
+        // An update destination is explicitly chosen by ID and may have a different name.
+        if (replaceIconSetId && !expectedIconRevision) throw new Error('Review the selected icon update destination first.');
     }
     if (themeCollision && !replaceTheme) throw new Error('A saved theme already occupies that theme name. Choose Rename or Replace.');
     if (!themeCollision && replaceTheme) throw new Error('The saved theme changed after review. Review its collision again.');
@@ -316,6 +319,7 @@ export async function applyPreparedStylePack(prepared, {
             customTopbarSetId = await installCustomTopbarSetFromPack(prepared.customTopbarIcons, {
                 name: cleanName(iconSetName, 'Custom icon set'),
                 replaceSetId: replaceIconSetId,
+                expectedRevision: expectedIconRevision,
             });
         }
     } catch (error) {
@@ -327,7 +331,7 @@ export async function applyPreparedStylePack(prepared, {
 
     let styles;
     try {
-        styles = commitStyleBatch(prepared.pack.styles.map(style => ({
+        styles = prepared.pack.styles.length ? commitStyleBatch(prepared.pack.styles.map(style => ({
             name,
             element: style.element,
             uiSection: style.uiSection,
@@ -336,7 +340,7 @@ export async function applyPreparedStylePack(prepared, {
             assignedPersonas,
         })), {
             replaceStyleIds: replaceStyles ? collisions.packStyleIds : [],
-        });
+        }) : [];
     } catch (error) {
         const installed = [
             installedTheme.themeName && `theme “${installedTheme.themeName}”`,

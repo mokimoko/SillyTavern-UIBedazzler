@@ -3,6 +3,11 @@
 import { getContext } from '../../../../extensions.js';
 import { flushSidecar } from './sidecar.js';
 import { normalizeBannerUrl, serializeCssUrl } from './design/designUtils.js';
+import { normalizeCustomIconColor } from './customIconColors.js';
+import {
+    readIconRendering, refreshBulkIconColors, renderBulkIconColors,
+    renderIconColorControls, updateIconColorVisibility, wireBulkIconColors,
+} from './customTopbarColorControls.js';
 import {
     CUSTOM_TOPBAR_HOVER_PRESETS,
     CUSTOM_TOPBAR_SLOTS,
@@ -70,7 +75,6 @@ function sourcePlaceholder(source) {
 
 function renderSlot(slot, entry) {
     const source = entry?.source || 'url';
-    const render = entry?.render || 'tint';
     return `
         <details class="bd-ci-card" data-slot="${esc(slot.id)}" data-label="${esc(slot.label.toLowerCase())}">
             <summary>
@@ -98,13 +102,7 @@ function renderSlot(slot, entry) {
                     <textarea class="text_pole bd-ci-value ${source === 'svg' ? 'bd-ci-value-svg' : ''}" rows="${source === 'svg' ? '7' : '1'}"
                               placeholder="${esc(sourcePlaceholder(source))}">${esc(entry?.value || '')}</textarea>
                 </label>
-                <label>
-                    <span>Rendering</span>
-                    <select class="text_pole bd-ci-render">
-                        <option value="tint" ${render !== 'original' ? 'selected' : ''}>Theme color</option>
-                        <option value="original" ${render === 'original' ? 'selected' : ''}>Original colors</option>
-                    </select>
-                </label>
+                ${renderIconColorControls(entry)}
                 <div class="bd-ci-actions">
                     <button type="button" class="menu_button bd-ci-upload"><i class="fa-solid fa-upload"></i> Import image</button>
                     <button type="button" class="menu_button bd-ci-clear"><i class="fa-solid fa-arrow-rotate-left"></i> Use base</button>
@@ -184,6 +182,7 @@ function editorContent(selectedId, baseChoices) {
             </label>
             <span class="bd-ci-count">${Object.keys(set.slots).length} of ${CUSTOM_TOPBAR_SLOTS.length} customized</span>
         </div>
+        ${renderBulkIconColors(set)}
         <main class="bd-ci-groups">${renderGroups(set)}</main>
         <footer class="bd-ci-footer">
             <button type="button" class="menu_button bd-ci-reset-all"><i class="fa-solid fa-arrow-rotate-left"></i> Clear this set</button>
@@ -244,21 +243,21 @@ function setStatus(card, message, type = '') {
 
 function validateEntry(card) {
     const source = card.querySelector('.bd-ci-source')?.value || 'url';
-    const render = card.querySelector('.bd-ci-render')?.value === 'original' ? 'original' : 'tint';
+    const rendering = readIconRendering(card);
     const raw = card.querySelector('.bd-ci-value')?.value.trim() || '';
     if (!raw) return { error: 'Enter an icon first.' };
     if (source === 'iconify') {
         if (!iconifyIconUrl(raw)) return { error: 'Use an Iconify name like lucide:send.' };
-        return { entry: { source, value: raw.toLowerCase(), render } };
+        return { entry: { source, value: raw.toLowerCase(), ...rendering } };
     }
     if (source === 'svg') {
         const safe = sanitizeCustomSvg(raw);
         if (!safe) return { error: `Enter a valid SVG under ${Math.round(MAX_CUSTOM_SVG_LENGTH / 1000)} KB.` };
-        return { entry: { source, value: safe, render } };
+        return { entry: { source, value: safe, ...rendering } };
     }
     const safeUrl = normalizeBannerUrl(raw);
     if (!safeUrl) return { error: 'Use an http(s) URL or a served local path.' };
-    return { entry: { source: 'url', value: safeUrl, render } };
+    return { entry: { source: 'url', value: safeUrl, ...rendering } };
 }
 
 function paintPreview(card, entry) {
@@ -273,6 +272,8 @@ function paintPreview(card, entry) {
     else {
         preview.style.webkitMaskImage = serializeCssUrl(url);
         preview.style.maskImage = serializeCssUrl(url);
+        const color = normalizeCustomIconColor(entry.color);
+        if (color) preview.style.backgroundColor = color;
     }
 }
 
@@ -286,6 +287,7 @@ function refreshCount(container, setId) {
     const set = getCustomTopbarSet(setId);
     const count = container.querySelector('.bd-ci-count');
     if (count) count.textContent = `${Object.keys(set?.slots || {}).length} of ${CUSTOM_TOPBAR_SLOTS.length} customized`;
+    refreshBulkIconColors(container, setId);
 }
 
 function updateCardState(card, entry) {
@@ -304,6 +306,7 @@ function wireCards(container, setId) {
             if (card.open) closeOtherCards(container, card);
         });
         card.querySelector('.bd-ci-source')?.addEventListener('change', () => syncSourceEditor(card));
+        card.querySelector('.bd-ci-render')?.addEventListener('change', () => updateIconColorVisibility(card));
         card.querySelector('.bd-ci-apply')?.addEventListener('click', () => {
             const { entry, error } = validateEntry(card);
             if (error) return setStatus(card, error, 'error');
@@ -334,11 +337,11 @@ function wireCards(container, setId) {
                 if (file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg')) {
                     const svg = sanitizeCustomSvg(await readFile(file, 'readAsText'));
                     if (!svg) throw new Error(`That SVG is invalid or larger than ${Math.round(MAX_CUSTOM_SVG_LENGTH / 1000)} KB.`);
-                    entry = { source: 'svg', value: svg, render: card.querySelector('.bd-ci-render')?.value || 'tint' };
+                    entry = { source: 'svg', value: svg, ...readIconRendering(card) };
                 } else {
                     const url = await uploadRaster(file, card.dataset.slot);
                     if (!url) throw new Error('SillyTavern did not return an image path.');
-                    entry = { source: 'url', value: url, render: card.querySelector('.bd-ci-render')?.value || 'tint' };
+                    entry = { source: 'url', value: url, ...readIconRendering(card) };
                 }
                 setCustomTopbarSlot(setId, card.dataset.slot, entry);
                 card.querySelector('.bd-ci-source').value = entry.source;
@@ -408,6 +411,7 @@ function renderEditor(shell, setId, baseChoices, selectSet) {
     });
     workspace.querySelector('.bd-ci-close')?.addEventListener('click', () => closeEditor(shell.closest('.bd-ci-overlay')));
     wireCards(workspace, setId);
+    wireBulkIconColors(workspace, setId, updateCardState);
 }
 
 function closeEditor(overlay) {
@@ -456,7 +460,7 @@ export function openCustomTopbarIconEditor(baseChoices = [], preferredSetId = ''
             closeEditor(overlay);
             return;
         }
-        if (!event.target.closest('.bd-ci-card')) {
+        if (!event.target.closest('.bd-ci-card, .bd-ci-bulk-colors')) {
             shell.querySelectorAll('.bd-ci-card[open]').forEach(card => { card.open = false; });
         }
     });

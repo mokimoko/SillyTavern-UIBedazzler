@@ -240,6 +240,7 @@ function closeOnOutsidePointer(event) {
     const popup = document.getElementById('character_popup');
     if (!popup) return;
 
+    if (popup.classList.contains('bd-design-inspecting') || event.target.closest('.bd-design-visibility')) return;
     // A stale takeover must never invoke the native toggle: when the popup is
     // already hidden, that toggle opens it and hijacks the user's next click.
     if (!isClassicPopupVisible(popup)) {

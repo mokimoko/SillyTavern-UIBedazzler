@@ -15,6 +15,7 @@ const PROPERTY_TABS = Object.freeze({
     ]),
     generalUi: Object.freeze([
         Object.freeze({ id: 'top-bar', label: 'Top Bar', group: 'native' }),
+        Object.freeze({ id: 'panel-backgrounds', label: 'Panel Backgrounds', group: 'native' }),
         Object.freeze({ id: 'input-area', label: 'Input Area', group: 'native' }),
         Object.freeze({ id: 'qr-buttons', label: 'QR Buttons', group: 'native' }),
         Object.freeze({ id: 'controls', label: 'Controls', group: 'native' }),

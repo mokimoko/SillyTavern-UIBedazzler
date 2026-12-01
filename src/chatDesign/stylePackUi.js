@@ -8,6 +8,7 @@ import {
 } from './stylePacks.js';
 import { renderStylePackPreview } from './preview.js';
 import { getCustomTopbarSets } from '../customTopbarIcons.js';
+import { reviewCustomTopbarUpdate, iconUpdateChoices } from '../customTopbarPackReview.js';
 
 const OVERLAY_ID = 'wl-style-pack-overlay';
 
@@ -36,7 +37,7 @@ function mountDialog(title, body, footer, dialogClass = '') {
             <footer class="wl-sp-footer">${footer}</footer>
         </section>`;
     document.body.append(overlay);
-    const close = () => overlay.remove();
+    const close = () => { if (overlay.dataset.committing !== 'true') overlay.remove(); };
     overlay.querySelectorAll('[data-action="close"], [data-action="cancel"]').forEach(button => button.addEventListener('click', close));
     overlay.addEventListener('click', event => { if (event.target === overlay) close(); });
     overlay.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
@@ -61,11 +62,11 @@ function pickerRows(items, group) {
 }
 
 function usageInstructions(pack) {
-    const instructions = [
+    const instructions = pack.styles.length ? [
         'Styles are assigned to every character and persona you select below. Leave both lists empty to add them unassigned.',
-    ];
+    ] : [];
     if (pack.resources.theme) instructions.push('After applying, refresh SillyTavern, then choose the imported theme manually.');
-    if (pack.resources.customTopbarIcons) instructions.push('Assign the imported custom icon set manually after applying.');
+    if (pack.resources.customTopbarIcons) instructions.push('New icon sets stay inactive until selected. Updating an existing set keeps its ID and assignments; active appearances change after the reviewed update is saved.');
     return `
         <div class="wl-sp-usage">
             <strong>Using this pack</strong>
@@ -102,7 +103,7 @@ async function openReviewDialog(parsed, onApplied) {
             <div class="wl-sp-chips">${categoryChips(pack.styles) || '<span class="wl-sp-muted">No style blocks</span>'}</div>
         </div>
         ${usageInstructions(pack)}
-        <p class="wl-sp-note"><strong>Replace Style Pack</strong> removes every eligible existing style block with the destination name before adding the incoming blocks.</p>
+        ${pack.styles.length ? '<p class="wl-sp-note"><strong>Replace Style Pack</strong> removes every eligible existing style block with the destination name before adding the incoming blocks.</p>' : ''}
         ${collisionDecision('wl-sp-style-collision', 'Style Pack name already exists', 'Rename the destination or explicitly replace the complete existing pack.')}
         ${themeResource ? `
             <div class="wl-sp-resource"><i class="fa-solid fa-palette"></i><div><strong>Saved theme</strong>
@@ -114,11 +115,18 @@ async function openReviewDialog(parsed, onApplied) {
         ` : ''}
         ${iconResource ? `
             <div class="wl-sp-resource"><i class="fa-solid fa-icons"></i><div><strong>Custom top-bar icon set</strong>
-                <span>${esc(iconResource.name)} · ${Object.keys(iconResource.slots || {}).length} icons · imported inactive and unassigned</span></div></div>
+                <span>${esc(iconResource.name)} · ${Object.keys(iconResource.slots || {}).length} icons · new imports start inactive and unassigned</span></div></div>
             <label class="wl-sp-field"><span>Destination icon-set name</span>
                 <input class="text_pole" id="wl-sp-icon-name" maxlength="80" value="${esc(iconResource.name)}">
             </label>
-            ${collisionDecision('wl-sp-icon-collision', 'Icon-set name already exists', 'Rename the destination icon set or explicitly replace the saved set.')}
+            <label class="wl-sp-field"><span>Icon import destination</span>
+                <select class="text_pole" id="wl-sp-icon-destination"><option value="">Import as new (inactive and unassigned)</option>
+                ${iconUpdateChoices().map(set => `<option value="${esc(set.id)}">Update existing: ${esc(set.name)} · ${esc(set.id)}</option>`).join('')}</select>
+            </label>
+            <div id="wl-sp-icon-update-review" class="wl-sp-note" role="status"></div>
+            <button type="button" class="menu_button" id="wl-sp-icon-rereview">Review selected destination again</button>
+            ${collisionDecision('wl-sp-icon-collision', 'Icon-set name already exists', 'Rename the new set or select its explicit update destination above.')}
+
         ` : ''}
         ${pack.styles.length ? `
             <div class="wl-sp-assignments">
@@ -142,6 +150,22 @@ async function openReviewDialog(parsed, onApplied) {
     const styleDecision = overlay.querySelector('#wl-sp-style-collision');
     const themeDecision = overlay.querySelector('#wl-sp-theme-collision');
     const iconDecision = overlay.querySelector('#wl-sp-icon-collision');
+    const iconDestination = overlay.querySelector('#wl-sp-icon-destination');
+    let iconReview = null;
+    const reviewDestination = () => {
+        const output = overlay.querySelector('#wl-sp-icon-update-review');
+        iconReview = null;
+        status.textContent = '';
+        if (!iconDestination?.value) { if (output) output.textContent = 'New import keeps existing sets and assignments.'; iconNameInput?.removeAttribute('disabled'); return; }
+        try {
+            iconReview = reviewCustomTopbarUpdate(iconResource, iconDestination.value);
+            iconNameInput.value = iconReview.name; iconNameInput.disabled = true;
+            output.textContent = `Update ${iconReview.name} (${iconReview.destinationId}). Name and global/character assignments stay attached to this ID. Full snapshot: omitted entries return to base. Base: ${iconReview.base.join(' → ')}. Hover: ${iconReview.hover.join(' → ')}. ` + iconReview.changes.map(item => `${item.label}: ${item.action}`).join('; ') + '. Archived images are reported as changes.';
+        } catch (error) { output.textContent = error.message; }
+    };
+    iconDestination?.addEventListener('change', reviewDestination);
+    overlay.querySelector('#wl-sp-icon-rereview')?.addEventListener('click', reviewDestination);
+    reviewDestination();
     let collisionRevision = 0;
     let collisionState = { styles: false, theme: null, icon: null };
 
@@ -161,14 +185,17 @@ async function openReviewDialog(parsed, onApplied) {
         collisionState = { styles, theme, icon };
         if (styleDecision) styleDecision.hidden = !styles;
         if (themeDecision) themeDecision.hidden = !theme;
-        if (iconDecision) iconDecision.hidden = !icon;
+        if (iconDecision) iconDecision.hidden = !icon || Boolean(iconDestination?.value);
+        if (iconDecision) iconDecision.querySelector('select').hidden = true;
     };
     // Collision discovery can query saved themes, so wait for a committed edit
     // instead of making a settings request on every destination-name keystroke.
     [packNameInput, themeNameInput, iconNameInput].filter(Boolean).forEach(input => input.addEventListener('change', refreshCollisions));
     await refreshCollisions();
 
+    let applying = false;
     applyButton.addEventListener('click', async () => {
+        if (applying) return;
         await refreshCollisions();
         const destinationName = packNameInput?.value.trim() || '';
         const themeName = themeNameInput?.value.trim() || '';
@@ -178,30 +205,42 @@ async function openReviewDialog(parsed, onApplied) {
         if (iconResource && !iconSetName) return void (status.textContent = 'Enter a destination icon-set name.');
         const styleChoice = styleDecision?.querySelector('select')?.value || 'rename';
         const themeChoice = themeDecision?.querySelector('select')?.value || 'rename';
-        const iconChoice = iconDecision?.querySelector('select')?.value || 'rename';
+        const iconChoice = iconDestination?.value ? 'update' : 'rename';
         if (collisionState.styles && styleChoice === 'rename') return void (status.textContent = 'Rename the destination pack or choose Replace existing.');
         if (collisionState.theme && themeChoice === 'rename') return void (status.textContent = 'Rename the destination theme or choose Replace existing.');
         if (collisionState.icon && iconChoice === 'rename') return void (status.textContent = 'Rename the destination icon set or choose Replace existing.');
         const replaceStyles = collisionState.styles && styleChoice === 'replace';
         const replaceTheme = Boolean(collisionState.theme && themeChoice === 'replace');
-        const replaceIconSetId = collisionState.icon && iconChoice === 'replace' ? collisionState.icon.id : '';
+        const replaceIconSetId = iconDestination?.value || '';
+        const expectedIconRevision = iconReview?.expectedRevision || '';
+        if (replaceIconSetId && (!iconReview || iconReview.destinationId !== replaceIconSetId)) return void (status.textContent = 'Review the selected icon destination first.');
+        applying = true;
+        const frozenControls = [...overlay.querySelectorAll('input, select, button')].filter(control => !control.disabled && !['cancel', 'close'].includes(control.dataset.action));
+        frozenControls.forEach(control => { control.disabled = true; });
+        const restoreControls = () => { applying = false; overlay.dataset.committing = 'false'; overlay.querySelectorAll('[data-action=cancel], [data-action=close]').forEach(control => { control.disabled = false; }); frozenControls.forEach(control => { control.disabled = false; }); };
         const confirmed = await confirmPopup(
             'Apply Style Pack?',
-            `Apply “${destinationName}” now? Validation and resource preparation begin only after this confirmation.${replaceStyles ? ' The existing complete Style Pack will be removed and replaced.' : ''}`,
+            `Apply “${destinationName}” now? Validation and resource preparation begin only after this confirmation.${replaceStyles ? ' The existing complete Style Pack will be removed and replaced.' : ''}${replaceIconSetId ? ' The selected icon composition will be replaced under its retained ID; omitted entries return to base as reviewed.' : ''}`,
         );
-        if (!confirmed || !overlay.isConnected) return;
+        if (!confirmed || !overlay.isConnected) { restoreControls(); return; }
 
         applyButton.disabled = true;
         applyButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Preparing…';
         status.textContent = 'Validating and preparing resources before changing saved styles…';
         try {
             const prepared = await prepareStylePackApplication(parsed);
+            if (!overlay.isConnected) {
+                globalThis.toastr?.warning('Import cancelled before metadata changed. Prepared image uploads may remain unused.', 'Style Packs');
+                return;
+            }
+            overlay.dataset.committing = 'true';
+            overlay.querySelectorAll('[data-action=cancel], [data-action=close]').forEach(control => { control.disabled = true; });
             applyButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Applying…';
             const assignedCharacters = [...overlay.querySelectorAll('input[name="character"]:checked')].map(input => input.value);
             const assignedPersonas = [...overlay.querySelectorAll('input[name="persona"]:checked')].map(input => input.value);
             const result = await applyPreparedStylePack(prepared, {
                 destinationName, assignedCharacters, assignedPersonas, replaceStyles,
-                themeName, replaceTheme, iconSetName, replaceIconSetId,
+                themeName, replaceTheme, iconSetName, replaceIconSetId, expectedIconRevision,
             });
             globalThis.toastr?.success(`${result.styles.length} style blocks${result.themeName ? ' and 1 theme' : ''}${result.customTopbarSetId ? ' and 1 custom icon set' : ''} added.`, 'Style Packs');
             if (result.themeRefreshRequired) {
@@ -210,6 +249,7 @@ async function openReviewDialog(parsed, onApplied) {
             overlay.remove();
             onApplied?.(result);
         } catch (error) {
+            restoreControls();
             status.textContent = error.message || 'The Style Pack could not be applied.';
             applyButton.disabled = false;
             applyButton.innerHTML = '<i class="fa-solid fa-plus"></i> Apply Pack';
@@ -334,6 +374,7 @@ export async function exportStylePack() {
                 </div>
             </section>
             <section class="wl-sp-export-pane wl-sp-export-options">
+                <label class="wl-sp-field"><span><input type="checkbox" id="wl-sp-export-icon-only"> Icons only (no style blocks)</span></label>
                 <label class="wl-sp-field"><span>Saved theme</span>
                     <select class="text_pole" id="wl-sp-export-theme"><option value="">None</option>
                         ${themeNames.map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('')}
@@ -363,11 +404,15 @@ export async function exportStylePack() {
     const selectedCandidate = () => candidates[Number(overlay.querySelector('input[name="export-pack"]:checked')?.value)];
     const syncSelection = () => {
         const candidate = selectedCandidate();
-        exportButton.disabled = !candidate;
-        themeSelect.value = candidate && themeNames.includes(candidate.name) ? candidate.name : '';
+        exportButton.disabled = !candidate && !(overlay.querySelector('#wl-sp-export-icon-only').checked && overlay.querySelector('#wl-sp-export-icons').value);
+        const iconOnly = overlay.querySelector('#wl-sp-export-icon-only').checked;
+        themeSelect.disabled = iconOnly;
+        themeSelect.value = !iconOnly && candidate && themeNames.includes(candidate.name) ? candidate.name : '';
         status.textContent = '';
     };
     overlay.querySelectorAll('input[name="export-pack"]').forEach(radio => radio.addEventListener('change', syncSelection));
+    overlay.querySelector('#wl-sp-export-icon-only').addEventListener('change', syncSelection);
+    overlay.querySelector('#wl-sp-export-icons').addEventListener('change', syncSelection);
     search.addEventListener('input', () => {
         const query = search.value.trim().toLocaleLowerCase();
         overlay.querySelectorAll('#wl-sp-export-candidates .wl-sp-candidate').forEach(row => {
@@ -376,18 +421,22 @@ export async function exportStylePack() {
     });
     exportButton.addEventListener('click', async () => {
         const candidate = selectedCandidate();
-        if (!candidate) return;
+        const iconOnly = overlay.querySelector('#wl-sp-export-icon-only').checked;
+        const iconId = overlay.querySelector('#wl-sp-export-icons').value;
+        const exportName = iconOnly ? iconSets.find(set => set.id === iconId)?.name : candidate?.name;
+        if (!exportName) return;
         exportButton.disabled = true;
         exportButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Building…';
         status.textContent = 'Building the Style Pack archive…';
         try {
-            const blob = await buildStylePackArchive(candidate.name, {
+            const blob = await buildStylePackArchive(exportName, {
+                iconOnly,
                 customTopbarSetId: overlay.querySelector('#wl-sp-export-icons')?.value || '',
-                themeName: themeSelect.value,
+                themeName: iconOnly ? '' : themeSelect.value,
                 notes: overlay.querySelector('#wl-sp-export-notes')?.value || '',
             });
             const { downloadStylePack } = await import('./stylePackArchive.js');
-            downloadStylePack(blob, candidate.name);
+            downloadStylePack(blob, exportName);
             globalThis.toastr?.success(`“${candidate.name}” was exported.`, 'Style Packs');
             overlay.remove();
         } catch (error) {

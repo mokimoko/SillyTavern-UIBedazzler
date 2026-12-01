@@ -1,4 +1,29 @@
 # UI Bedazzler
+### Design image libraries and preview
+
+Character and persona Design both use **Choose / upload image**. Character libraries use the exact character's reserved folders (also used by a group's stable appearance character); persona uploads stay in `user/images/banners`, with an explicit per-persona index. **Assigned images** retains access to that character/persona's existing references. Old shared files are never automatically attributed or moved.
+
+Select an unused owned image and click the delete icon. The confirmation names the exact file and warns that deletion is permanent. Known card/style/persona/chat, shared-library and open-editor references block deletion. Clear or change those references first. Folders shared by multiple character-avatar identities, old unindexed shared uploads and external URLs are protected. References in other tabs, unloaded chats, backups or custom CSS cannot all be inspected; undiscovered references may break if you confirm deletion.
+
+Character/group library images can use the existing sprite delete route after Tauri's **read-only all-file folder snapshots** report the selected file as the only same-stem entry across all extensions, non-images, directories and links. Bedazzler captures and rechecks the directory identity, file size/timestamps and SHA-256 bytes around confirmation; the native file must also match the image served at its URL. Existing dotted/Unicode filenames can qualify without renaming. New imports already use unique UUID names. If complete native reads are unavailable, the listing is ambiguous, paths are linked, or anything changes, deletion is blocked; the image-only sprite listing is insufficient.
+
+The host cannot atomically lock edits from other applications between the final check and deletion. Keep other tools from editing that library while confirming. Web Locks serialize cooperating tabs where available, and the extension never retries a delete or silently switches routes. Persona uploads retain their exact-file `/api/images/delete` route, now also checked against confirmation-time byte fingerprints. No host permissions, backend changes, new local server, migration or automatic renaming are required.
+
+The former Trash/hide controls are removed. Previously hidden files are visible again; their old metadata is retained without migration. Deletion checks the current folder before sending one request and confirms disappearance afterward. Failed, rejected or uncertain outcomes are reported; the extension does not retry the delete request. Assignments are never silently cleared.
+
+The eye at the top right of a character or persona Design editor temporarily hides the editor to inspect live results. Click it again, or press Escape while inspecting, to return to the same mounted fields and scroll position. It does not submit or reset edits.
+
+### Custom icon colors
+
+In custom icon management, **All customized icons in this set** offers **Use theme color** or a color swatch plus **Apply custom color**. These actions recolor saved custom icons in the set being edited, including icons hidden by search. Base icons and other named sets stay unchanged. Each icon also offers **Theme color**, **Custom color**, and **Original colors** under Rendering; click **Apply icon** to save an individual choice. Tint uses the image's shape without editing the source file. Colors persist with the set and travel in icon packs; older versions without custom-color support fall back to theme tint.
+
+### Cursor Studio icon collections
+
+Cursor Studio's Icons tab exports partial named collections as `.uibedazzler-pack` files. Import them through Style Packs. **Import as new** creates an inactive, unassigned set. **Update existing** requires an explicit destination and a review of additions, changes, removals (Return to base), base and hover differences. The destination's existing name and ID stay attached to global and character selections. Applying an active set's reviewed update changes its appearance after saving.
+
+Each pack is a full composition snapshot: omitted custom slots return to the selected base. A changed, renamed or deleted destination requires fresh review. Failed uploads/saves are reported; uploaded images can remain unused because the image API has no asset transaction. Icon-only imports and exports leave style categories and themes alone. Supported rendering targets remain TauriTavern and SillyTavern with the relevant host plugin; this feature does not enable vanilla SillyTavern icon switching.
+
+
 
 Tired of the default look? UI Bedazzler is a [SillyTavern](https://github.com/SillyTavern/SillyTavern) extension that redesigns some UI elements and adds some new ones.
 
@@ -41,6 +66,8 @@ Custom cursors support separate Grab and Grabbing artwork, along with Help, Wait
 ## Side Buttons
 
 Under **Interface → Side Buttons** in UI Bedazzler's settings, choose a vertical or horizontal strip and open **Button order** to rearrange buttons with drag handles or arrows. The same controls are available in **Chat Design → Side Buttons**. These choices apply to all characters and are saved automatically.
+
+Choose **Enamel**, **Cut Crystal**, **Ribbon Tabs**, **Porcelain**, **Keycaps**, or **Filmstrip** for glazed, faceted, stitched, ceramic, keyboard, or perforated-film finishes. All follow the active ST theme's colors. Set a global style in extension settings, or assign styles per character under **Chat Design → Side Buttons**.
 
 When Illustration Studio is installed, its image icon opens the scene dialog from the strip, initially before Sprite Variations in the button order. Its Extensions-menu entry is hidden while Side Buttons is enabled and restored when disabled. Sprite Variations appears when the Character Expressions Local Classifier Bridge provides it. You can reorder both buttons normally.
 
@@ -111,4 +138,24 @@ See [CHANGELOG.md](CHANGELOG.md).
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Panel background images and reusable character images
+
+In **Chat Design → General UI → Panel Backgrounds**, choose **Custom images** and assign the style to characters as usual. Set a shared image, optionally choose a different image for each native drawer, and disable any drawers you want the theme to control. Fit, crop position, tint and panel/screen attachment belong to the style. **Use theme** produces no panel-background override. Expanded editor columns and unrelated extension windows are outside this feature.
+
+In a character's **Design** tab, **Panel background image → Custom image** replaces only the image on panels enabled by General UI, including their panel-specific images. **Use General UI image** or **Remove override** restores the style's image. Group appearance follows the existing stable character anchor; persona changes do not select panel styles.
+
+The character override needs an enabled General UI style with **Panel Backgrounds → Custom images** selected and at least one panel enabled. A shared style image can remain empty when you use character overrides. Character Design now names the winning style and explains any missing prerequisite; assigning an override does not enable or reassign styles automatically.
+
+In Chat Design, **Choose image** shows libraries only for characters explicitly checked in that style's Characters assignments. An eligible active character is preselected; otherwise the first eligible character is shown. Default and verse assignments do not add other libraries. With no checked characters, the picker explains how to add one and keeps the saved image URL unchanged.
+
+In a character's Design tab, the picker stays on that character. Both banner and panel pickers browse the card's `_banners` and `_panel-images` folders together. **Assigned images** additionally shows image URLs explicitly referenced by that card's banner/panel settings, including its old shared-banner references. It does not enumerate the shared `user/images/banners` folder or infer ownership from filenames. Older unassigned shared uploads remain on disk but are hidden in these scoped pickers.
+
+External file upload is available for the current character in Design, or the selected checked character in Chat Design, subject to Sprite Variations protection. Uploads use unique PNG filenames; animated inputs become a still image. Choose **Use image** to assign it. Shared legacy references can be explicitly copied into the selected character's library. No files are automatically moved, migrated or deleted. Removing a character from a style hides its library but does not clear an existing style image URL. Existing URLs can still be edited directly. Renamed/duplicated cards retain their explicit references.
+
+New library uploads and copies require the active Sprite Variations bridge to confirm protection for both reserved folders. Until that capability is loaded, those writes remain disabled; assigned-image selection and URL assignment remain available. If either folder is explicitly allowed in Sprite Variations, restore its block before writing library images.
+
+Explicitly allowing a reserved folder after images have been stored can make those existing images discoverable by Sprite Variations. The write guard prevents further uploads while allowed; it does not remove stored files or override your bridge settings.
+
+Local image paths in style packs are references; their image bytes are not packaged. Character card exports also exclude sibling image-library files. Keep the referenced files when backing up or moving your setup. An unavailable image retains its URL and falls back to the panel's existing background color beneath the tint.
 

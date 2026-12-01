@@ -1,0 +1,308 @@
+/* Side Button finishes inherit the active ST palette through --bd-* tokens. */
+body:is(
+    .bd-side-buttons-enamel, .bd-side-buttons-cut-crystal,
+    .bd-side-buttons-ribbon-tabs, .bd-side-buttons-porcelain,
+    .bd-side-buttons-keycaps, .bd-side-buttons-filmstrip
+) #bd-side-buttons {
+    --bd-side-glint: color-mix(in srgb, var(--bd-text) 24%, transparent);
+    --bd-side-shade: color-mix(in srgb, var(--bd-shadow) 55%, transparent);
+}
+
+body:is(
+    .bd-side-buttons-enamel, .bd-side-buttons-cut-crystal,
+    .bd-side-buttons-ribbon-tabs, .bd-side-buttons-porcelain,
+    .bd-side-buttons-keycaps, .bd-side-buttons-filmstrip
+) .bd-side-buttons-scroll {
+    gap: 8px;
+    padding: 6px 7px;
+    margin: -6px -7px;
+}
+
+body:is(
+    .bd-side-buttons-enamel, .bd-side-buttons-cut-crystal,
+    .bd-side-buttons-ribbon-tabs, .bd-side-buttons-porcelain,
+    .bd-side-buttons-keycaps, .bd-side-buttons-filmstrip
+) .bd-side-btn {
+    position: relative;
+    isolation: isolate;
+    box-sizing: border-box;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    color: var(--bd-text-dim);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+body:is(
+    .bd-side-buttons-enamel, .bd-side-buttons-cut-crystal,
+    .bd-side-buttons-ribbon-tabs, .bd-side-buttons-porcelain,
+    .bd-side-buttons-keycaps, .bd-side-buttons-filmstrip
+) .bd-side-btn:is(:hover, .bd-side-btn-active) {
+    color: var(--bd-accent);
+    transform: none;
+}
+
+body:is(
+    .bd-side-buttons-enamel, .bd-side-buttons-cut-crystal,
+    .bd-side-buttons-ribbon-tabs, .bd-side-buttons-porcelain,
+    .bd-side-buttons-keycaps, .bd-side-buttons-filmstrip
+) .bd-side-btn::before,
+body:is(
+    .bd-side-buttons-enamel, .bd-side-buttons-cut-crystal,
+    .bd-side-buttons-ribbon-tabs, .bd-side-buttons-porcelain,
+    .bd-side-buttons-keycaps, .bd-side-buttons-filmstrip
+) .bd-side-btn::after {
+    box-sizing: border-box;
+    pointer-events: none;
+}
+
+/* Enamel: rounded cabochons with a glazed face and substantial rim. */
+body.bd-side-buttons-enamel .bd-side-btn {
+    border-radius: 15px;
+    border-color: color-mix(in srgb, var(--bd-accent) 32%, var(--bd-border));
+    background-color: var(--bd-surface);
+    box-shadow: inset 0 1px 1px var(--bd-side-glint), inset 0 -2px 1px var(--bd-side-shade), 0 3px 4px var(--bd-side-shade);
+}
+body.bd-side-buttons-enamel .bd-side-btn,
+body.bd-side-buttons-enamel .bd-side-btn:is(:hover, .bd-side-btn-active) {
+    background-image: linear-gradient(155deg, color-mix(in srgb, var(--bd-accent) 17%, transparent), transparent 65%);
+}
+body.bd-side-buttons-enamel .bd-side-btn::before {
+    content: '';
+    position: absolute;
+    inset: 3px 7px auto;
+    height: 11px;
+    border-radius: 10px 10px 50% 50%;
+    background: linear-gradient(var(--bd-side-glint), transparent);
+}
+body.bd-side-buttons-enamel .bd-side-btn:is(:hover, .bd-side-btn-active) {
+    border-color: var(--bd-accent);
+    background-color: color-mix(in srgb, var(--bd-accent) 35%, var(--bd-surface));
+    color: var(--bd-text);
+}
+
+/* Cut Crystal: two faceted layers keep focus outlines outside the cut. */
+body.bd-side-buttons-cut-crystal .bd-side-buttons-scroll,
+body.bd-side-buttons-keycaps .bd-side-buttons-scroll { gap: 10px; }
+body.bd-side-buttons-cut-crystal .bd-side-btn,
+body.bd-side-buttons-cut-crystal .bd-side-btn:is(:hover, .bd-side-btn-active) {
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    box-shadow: none;
+}
+body.bd-side-buttons-cut-crystal .bd-side-btn::before,
+body.bd-side-buttons-cut-crystal .bd-side-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+}
+body.bd-side-buttons-cut-crystal .bd-side-btn::before {
+    background: linear-gradient(135deg, var(--bd-side-glint), var(--bd-border) 42%, var(--bd-accent));
+}
+body.bd-side-buttons-cut-crystal .bd-side-btn::after {
+    inset: 1px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--bd-accent) 30%, var(--bd-surface)), var(--bd-surface) 43%, color-mix(in srgb, var(--bd-accent) 13%, var(--bd-surface)));
+}
+body.bd-side-buttons-cut-crystal .bd-side-btn:is(:hover, .bd-side-btn-active) {
+    color: var(--bd-text);
+    transform: scale(1.05);
+}
+body.bd-side-buttons-cut-crystal .bd-side-btn:is(:hover, .bd-side-btn-active)::after {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--bd-accent) 52%, var(--bd-surface)), color-mix(in srgb, var(--bd-accent) 14%, var(--bd-surface)) 50%, color-mix(in srgb, var(--bd-accent) 36%, var(--bd-surface)));
+}
+
+/* Ribbon Tabs: stitched tails, with the notch rotated for horizontal strips. */
+body.bd-side-buttons-ribbon-tabs .bd-side-btn,
+body.bd-side-buttons-ribbon-tabs .bd-side-btn:is(:hover, .bd-side-btn-active) {
+    width: 50px;
+    border: 0;
+    border-radius: 2px;
+    background: transparent;
+    box-shadow: none;
+}
+body.bd-side-buttons-ribbon-tabs .bd-side-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: color-mix(in srgb, var(--bd-accent) 17%, var(--bd-surface));
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 5px 50%);
+    box-shadow: inset 0 1px 0 var(--bd-side-glint), inset 0 -2px 0 var(--bd-side-shade);
+}
+body.bd-side-buttons-ribbon-tabs .bd-side-btn::after {
+    content: '';
+    position: absolute;
+    inset: 4px 5px 4px 8px;
+    border-block: 1px dashed color-mix(in srgb, var(--bd-accent) 45%, transparent);
+}
+body.bd-side-buttons-ribbon-tabs .bd-side-btn:is(:hover, .bd-side-btn-active) {
+    color: var(--bd-text);
+}
+body.bd-side-buttons-ribbon-tabs .bd-side-btn:is(:hover, .bd-side-btn-active)::before {
+    background: color-mix(in srgb, var(--bd-accent) 38%, var(--bd-surface));
+}
+body.bd-side-buttons-ribbon-tabs #bd-side-buttons.bd-side-buttons-horizontal .bd-side-btn {
+    width: 40px;
+    height: 50px;
+}
+body.bd-side-buttons-ribbon-tabs #bd-side-buttons.bd-side-buttons-horizontal .bd-side-btn::before {
+    clip-path: polygon(0 0, 50% 5px, 100% 0, 100% 100%, 0 100%);
+}
+body.bd-side-buttons-ribbon-tabs #bd-side-buttons.bd-side-buttons-horizontal .bd-side-btn::after {
+    inset: 8px 4px 5px;
+    border-block: 0;
+    border-inline: 1px dashed color-mix(in srgb, var(--bd-accent) 45%, transparent);
+}
+/* Slide the stitching, ribbon, and icon together inside a stationary hover target. */
+@media (prefers-reduced-motion: no-preference) {
+    body.bd-side-buttons-ribbon-tabs .bd-side-btn:is(:hover, .bd-side-btn-active) {
+        --bd-ribbon-shift: -5px 0;
+    }
+    body.bd-side-buttons-ribbon-tabs .bd-side-buttons-horizontal .bd-side-btn:is(:hover, .bd-side-btn-active) {
+        --bd-ribbon-shift: 0 -5px;
+    }
+    body.bd-side-buttons-ribbon-tabs .bd-side-btn::before,
+    body.bd-side-buttons-ribbon-tabs .bd-side-btn::after,
+    body.bd-side-buttons-ribbon-tabs .bd-side-btn > * {
+        translate: var(--bd-ribbon-shift, 0 0);
+        transition: translate 0.2s ease;
+        pointer-events: none;
+    }
+}
+
+/* Porcelain: a pressed center, fine lip, and inset active-state dot. */
+body.bd-side-buttons-porcelain .bd-side-btn {
+    border-radius: 50%;
+    border-color: color-mix(in srgb, var(--bd-accent) 20%, var(--bd-border));
+    background-color: var(--bd-surface);
+    box-shadow: inset 1px 2px 2px var(--bd-side-glint), inset -1px -2px 3px var(--bd-side-shade), 0 2px 3px var(--bd-side-shade);
+}
+body.bd-side-buttons-porcelain .bd-side-btn,
+body.bd-side-buttons-porcelain .bd-side-btn:is(:hover, .bd-side-btn-active) {
+    background-image: radial-gradient(circle at 40% 28%, transparent, color-mix(in srgb, var(--bd-accent) 9%, transparent));
+}
+body.bd-side-buttons-porcelain .bd-side-btn::before {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border: 1px solid color-mix(in srgb, var(--bd-accent) 25%, transparent);
+    border-radius: inherit;
+    box-shadow: inset 0 1px 2px var(--bd-side-shade);
+}
+body.bd-side-buttons-porcelain .bd-side-btn:is(:hover, .bd-side-btn-active) {
+    border-color: var(--bd-accent);
+    background-color: color-mix(in srgb, var(--bd-accent) 18%, var(--bd-surface));
+}
+body.bd-side-buttons-porcelain .bd-side-btn.bd-side-btn-active::after {
+    content: '';
+    position: absolute;
+    bottom: 5px;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: var(--bd-accent);
+}
+
+/* Keycaps: concave faces with a visible lower wall and short press. */
+body.bd-side-buttons-keycaps .bd-side-btn {
+    border-radius: 7px;
+    border-color: var(--bd-border);
+    background-color: var(--bd-surface);
+    box-shadow: 0 4px 0 var(--bd-border), 0 5px 3px var(--bd-side-shade), inset 0 1px 0 var(--bd-side-glint);
+}
+body.bd-side-buttons-keycaps .bd-side-btn,
+body.bd-side-buttons-keycaps .bd-side-btn:is(:hover, .bd-side-btn-active) {
+    background-image: linear-gradient(160deg, transparent, color-mix(in srgb, var(--bd-accent) 14%, transparent));
+}
+body.bd-side-buttons-keycaps .bd-side-btn::before {
+    content: '';
+    position: absolute;
+    inset: 4px 4px 6px;
+    z-index: -1;
+    border-radius: 4px;
+    border: 1px solid color-mix(in srgb, var(--bd-border) 60%, transparent);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--bd-shadow) 10%, transparent), transparent);
+}
+body.bd-side-buttons-keycaps .bd-side-btn:is(:hover, .bd-side-btn-active, :active) {
+    border-color: color-mix(in srgb, var(--bd-accent) 60%, var(--bd-border));
+    box-shadow: 0 2px 0 color-mix(in srgb, var(--bd-accent) 55%, var(--bd-border)), 0 3px 2px var(--bd-side-shade), inset 0 1px 0 var(--bd-side-glint);
+}
+body.bd-side-buttons-keycaps .bd-side-btn:is(:hover, .bd-side-btn-active) {
+    background-color: color-mix(in srgb, var(--bd-accent) 22%, var(--bd-surface));
+}
+@media (prefers-reduced-motion: no-preference) {
+    body.bd-side-buttons-keycaps .bd-side-btn > * {
+        transition: translate 0.2s ease;
+    }
+    body.bd-side-buttons-keycaps .bd-side-btn:is(:hover, .bd-side-btn-active, :active) > * {
+        translate: 0 2px;
+    }
+}
+
+/* Filmstrip: one perforated backing around the scrolling inset frames. */
+body.bd-side-buttons-filmstrip #bd-side-buttons {
+    padding: 10px 11px;
+    border-radius: 3px;
+    background: var(--bd-surface);
+    box-shadow: 0 3px 10px var(--bd-side-shade);
+}
+body.bd-side-buttons-filmstrip #bd-side-buttons::before,
+body.bd-side-buttons-filmstrip #bd-side-buttons::after {
+    content: '';
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: 1px;
+    background: repeating-linear-gradient(to bottom, var(--bd-side-shade) 0 5px, transparent 5px 10px);
+    pointer-events: none;
+}
+body.bd-side-buttons-filmstrip #bd-side-buttons::before { left: 3px; }
+body.bd-side-buttons-filmstrip #bd-side-buttons::after { right: 3px; }
+body.bd-side-buttons-filmstrip .bd-side-btn {
+    border-radius: 2px;
+    border-color: var(--bd-border);
+    background: color-mix(in srgb, var(--bd-shadow) 12%, var(--bd-surface));
+    box-shadow: inset 0 1px 3px var(--bd-side-shade);
+}
+body.bd-side-buttons-filmstrip .bd-side-btn:is(:hover, .bd-side-btn-active) {
+    border-color: var(--bd-accent);
+    background: color-mix(in srgb, var(--bd-accent) 17%, var(--bd-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bd-accent) 50%, transparent);
+}
+body.bd-side-buttons-filmstrip #bd-side-buttons.bd-side-buttons-horizontal { padding: 11px 10px; }
+body.bd-side-buttons-filmstrip #bd-side-buttons.bd-side-buttons-horizontal::before,
+body.bd-side-buttons-filmstrip #bd-side-buttons.bd-side-buttons-horizontal::after {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    height: 3px;
+    background: repeating-linear-gradient(to right, var(--bd-side-shade) 0 5px, transparent 5px 10px);
+}
+body.bd-side-buttons-filmstrip #bd-side-buttons.bd-side-buttons-horizontal::before { top: 3px; bottom: auto; }
+body.bd-side-buttons-filmstrip #bd-side-buttons.bd-side-buttons-horizontal::after { top: auto; bottom: 3px; }
+
+@media (pointer: coarse) {
+    body:is(
+        .bd-side-buttons-enamel, .bd-side-buttons-cut-crystal,
+        .bd-side-buttons-ribbon-tabs, .bd-side-buttons-porcelain,
+        .bd-side-buttons-keycaps, .bd-side-buttons-filmstrip
+    ) .bd-side-btn { min-width: 44px; min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body:is(
+        .bd-side-buttons-enamel, .bd-side-buttons-cut-crystal,
+        .bd-side-buttons-ribbon-tabs, .bd-side-buttons-porcelain,
+        .bd-side-buttons-keycaps, .bd-side-buttons-filmstrip
+    ) .bd-side-btn { transition: none; }
+    body:is(
+        .bd-side-buttons-enamel, .bd-side-buttons-cut-crystal,
+        .bd-side-buttons-ribbon-tabs, .bd-side-buttons-porcelain,
+        .bd-side-buttons-keycaps, .bd-side-buttons-filmstrip
+    ) #bd-side-buttons .bd-side-btn:is(:hover, .bd-side-btn-active, :active) { transform: none !important; }
+}

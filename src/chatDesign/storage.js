@@ -4,6 +4,7 @@
 // Styles are stored in extension_settings.UIBedazzler.chatDesign
 // Each style targets one element type and can be assigned to characters, personas, or verses (when VM present).
 
+import { PANEL_BACKGROUND_DEFAULTS } from './panelBackground.js';
 import { saveSettingsDebounced } from '../../../../../../script.js';
 import { extension_settings, getContext } from '../../../../../extensions.js';
 import { MODULE_NAME } from '../settings.js';
@@ -256,6 +257,7 @@ export const ELEMENT_DEFAULTS = {
         ...MESSAGE_ACTION_DEFAULTS,
     },
     generalUi: {
+        panelBackground: { ...PANEL_BACKGROUND_DEFAULTS, panels: {} },
         // Geometry is a stored preset because each option is deliberately
         // coordinated with TT's separate backdrop and icon/drawer host.
         // "theme" is a true no-op reset.

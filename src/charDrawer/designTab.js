@@ -9,11 +9,15 @@
 // CSS injected via <style id="wl-char-design-styles"> targeting avatar IDs.
 // Live preview updates CSS on every picker change.
 
+import { panelImageControls, wireCharacterPanelImage } from './panelImageControls.js';
+import { attachDesignVisibility } from '../design/designVisibility.js';
+import { chooseCharacterImage } from '../design/imageLibraryPicker.js';
+import { refreshChatDesignCSSDebounced } from '../chatDesign/index.js';
 import { getContext } from '../../../../../extensions.js';
 import { getDesignData, updateCharExtensions } from './storage.js';
 import {
     hexToRgb, rgbToHex, parseRgba,
-    extractColorsFromImage, uploadBannerImage,
+    extractColorsFromImage,
     cleanAvatar, escapeCSSName, injectStyleElement, clearStyleElement,
     normalizeBannerUrl, serializeCssUrl,
 } from '../design/designUtils.js';
@@ -70,6 +74,7 @@ function normalizeDesign(design) {
         boxColor: normalizeBoxColor(design?.boxColor),
         ...normalizeDesignEffects(design),
         bannerMode,
+        panelImageUrl: normalizeBannerUrl(design?.panelImageUrl),
         bannerUrl: normalizeBannerUrl(design?.bannerUrl),
         bannerPosition: Math.round(clamp(design?.bannerPosition, 0, 100, 25)),
     };
@@ -125,7 +130,7 @@ function buildDesignCache() {
         const raw = char.json_data;
         // Quick substring check before expensive parse
         if (!raw.includes('nameColor') && !raw.includes('dialogueColor') &&
-            !raw.includes('boxColor') && !raw.includes('bannerMode') &&
+            !raw.includes('boxColor') && !raw.includes('bannerMode') && !raw.includes('panelImageUrl') &&
             !raw.includes('nameGradient') && !raw.includes('dialogueGradient') &&
             !raw.includes('boxGradient') &&
             !raw.includes('nameOutlineWidth') && !raw.includes('dialogueOutlineWidth')) {
@@ -147,13 +152,14 @@ function buildDesignCache() {
                 nameOutlineWidth: wld.nameOutlineWidth ?? null,
                 dialogueOutlineColor: wld.dialogueOutlineColor || null,
                 dialogueOutlineWidth: wld.dialogueOutlineWidth ?? null,
+                panelImageUrl: normalizeBannerUrl(wld.panelImageUrl),
                 bannerMode: wld.bannerMode || null,
                 bannerUrl: wld.bannerUrl || null,
                 bannerPosition: wld.bannerPosition ?? 25,
             };
 
             if (design.nameColor || design.dialogueColor || design.boxColor ||
-                design.bannerMode || hasDesignEffects(design)) {
+                design.bannerMode || design.panelImageUrl || hasDesignEffects(design)) {
                 designCache.set(char.avatar, { name: char.name, design });
             }
         } catch (e) {
@@ -198,9 +204,11 @@ export function renderDesignTab(pane) {
     const liveDesign = { ...design };
     const renderContext = getContext();
     const editAvatar = renderContext.characters?.[renderContext.characterId]?.avatar || null;
+    const renderToken = {}; pane._bdDesignRender = renderToken;
+    let bannerRevision = 0;
     const isStillCurrent = () => {
         const context = getContext();
-        return pane.isConnected && context.characters?.[context.characterId]?.avatar === editAvatar;
+        return pane.isConnected && pane._bdDesignRender === renderToken && context.characters?.[context.characterId]?.avatar === editAvatar;
     };
     const schedulePreview = () => scheduleLiveCSSRebuild(liveDesign, editAvatar);
     // Box color is stored as rgba; extract hex + alpha for the two controls
@@ -277,12 +285,11 @@ export function renderDesignTab(pane) {
                 <div id="wl-cd-banner-custom-row" style="display:none">
                     <div class="wl-cd-banner-custom-controls">
                         <button id="wl-cd-banner-upload" class="menu_button">
-                            <i class="fa-solid fa-upload"></i> Upload Image
+                            <i class="fa-solid fa-images"></i> Choose / upload image…
                         </button>
                         <span class="wl-cd-banner-or">or</span>
                         <input type="text" id="wl-cd-banner-url" class="text_pole" placeholder="Paste image URL" />
                     </div>
-                    <input type="file" id="wl-cd-banner-file-input" accept="image/*" style="display:none" />
                 </div>
 
                 <div id="wl-cd-banner-position-row" style="display:none">
@@ -296,6 +303,7 @@ export function renderDesignTab(pane) {
                 </div>
             </div>
 
+            ${panelImageControls}
             <div class="wl-cd-design-footer">
                 <button id="wl-cd-reset-design" class="menu_button wl-cd-reset-btn" title="Clear all design settings and revert to theme defaults">
                     <i class="fa-solid fa-rotate-left"></i> Reset to Default
@@ -304,6 +312,15 @@ export function renderDesignTab(pane) {
         </div>
     `;
 
+    attachDesignVisibility(pane, { label: 'character', isCurrent: isStillCurrent });
+    wireCharacterPanelImage(pane, {
+        avatar: editAvatar, value: design.panelImageUrl, isCurrent: isStillCurrent,
+        save: value => {
+            liveDesign.panelImageUrl = value;
+            updateCharExtensions({ 'wl_design.panelImageUrl': value });
+            schedulePreview(); refreshChatDesignCSSDebounced();
+        },
+    });
     // --- Wire up event handlers ---
 
     const nameColorInput = pane.querySelector('#wl-cd-name-color');
@@ -413,6 +430,7 @@ export function renderDesignTab(pane) {
     // Banner mode radio
     pane.querySelectorAll('input[name="wl-cd-banner-mode"]').forEach(radio => {
         radio.addEventListener('change', () => {
+            bannerRevision++;
             const mode = radio.value || null;
             liveDesign.bannerMode = mode;
             pane.querySelector('#wl-cd-banner-custom-row').style.display = mode === 'custom' ? '' : 'none';
@@ -428,6 +446,7 @@ export function renderDesignTab(pane) {
 
     // Banner custom URL
     pane.querySelector('#wl-cd-banner-url')?.addEventListener('change', function () {
+        bannerRevision++;
         const raw = this.value.trim();
         const safeUrl = normalizeBannerUrl(raw);
         if (raw && !safeUrl) {
@@ -439,39 +458,20 @@ export function renderDesignTab(pane) {
         schedulePreview();
     });
 
-    // Banner file upload
-    const fileInput = pane.querySelector('#wl-cd-banner-file-input');
-    pane.querySelector('#wl-cd-banner-upload')?.addEventListener('click', () => fileInput?.click());
-    fileInput?.addEventListener('change', async () => {
-        const file = fileInput.files?.[0];
-        if (!file) return;
-
-        const uploadBtn = pane.querySelector('#wl-cd-banner-upload');
-        uploadBtn.disabled = true;
-        uploadBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Uploading...';
-
+    // Library operations never assign until the user explicitly selects an image.
+    pane.querySelector('#wl-cd-banner-url')?.addEventListener('input', () => { bannerRevision++; });
+    pane.querySelector('#wl-cd-banner-upload')?.addEventListener('click', async () => {
+        const token = ++bannerRevision;
+        const guard = () => isStillCurrent() && bannerRevision === token && liveDesign.bannerMode === 'custom';
         try {
-            const charName = $('#character_popup-button-h3').text() || 'character';
-            const uploadedFilename = await uploadBannerImage(file, charName);
-            const displayUrl = `user/images/banners/${uploadedFilename}`;
-            if (!isStillCurrent()) return;
-
-            updateCharExtensions({ 'wl_design.bannerUrl': displayUrl });
-            liveDesign.bannerUrl = displayUrl;
-
-            const urlInput = pane.querySelector('#wl-cd-banner-url');
-            if (urlInput) urlInput.value = displayUrl;
-
+            const url = await chooseCharacterImage({ avatar: editAvatar, role: 'banner', isCurrent: guard });
+            if (!url || !guard()) return;
+            bannerRevision++;
+            updateCharExtensions({ 'wl_design.bannerUrl': url });
+            liveDesign.bannerUrl = url;
+            pane.querySelector('#wl-cd-banner-url').value = url;
             schedulePreview();
-            toastr.success('Banner image uploaded.', 'Design');
-        } catch (err) {
-            log('Banner upload failed:', err);
-            toastr.error('Failed to upload banner image.', 'Design');
-        } finally {
-            uploadBtn.disabled = false;
-            uploadBtn.innerHTML = '<i class="fa-solid fa-upload"></i> Upload Image';
-            fileInput.value = '';
-        }
+        } catch (error) { toastr.error(error.message, 'Banner images'); }
     });
 
     // Banner position slider
@@ -490,6 +490,7 @@ export function renderDesignTab(pane) {
             nameColor: null,
             dialogueColor: null,
             boxColor: null,
+            'wl_design.panelImageUrl': null,
             'wl_design.bannerMode': null,
             'wl_design.bannerUrl': null,
             'wl_design.bannerPosition': null,
@@ -503,6 +504,7 @@ export function renderDesignTab(pane) {
         });
         Object.assign(liveDesign, normalizeDesign({}));
         schedulePreview();
+        refreshChatDesignCSSDebounced();
         renderDesignTab(pane);
         toastr.info('Design reset to theme defaults.', 'Design');
     });
@@ -531,7 +533,7 @@ function rebuildLiveCSS(designOverride = null, avatarOverride = null) {
         if (!designCache) designCache = new Map();
 
         const hasDesign = design.nameColor || design.dialogueColor ||
-                          design.boxColor || design.bannerMode || hasDesignEffects(design);
+                          design.boxColor || design.bannerMode || design.panelImageUrl || hasDesignEffects(design);
         if (hasDesign) {
             designCache.set(char.avatar, { name: char.name, design });
         } else {

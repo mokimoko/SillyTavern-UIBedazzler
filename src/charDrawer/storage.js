@@ -221,7 +221,7 @@ export function getDesignData() {
             nameGradient: null, dialogueGradient: null, boxGradient: null,
             nameOutlineColor: null, nameOutlineWidth: null,
             dialogueOutlineColor: null, dialogueOutlineWidth: null,
-            bannerMode: null, bannerUrl: null, bannerPosition: null,
+            bannerMode: null, bannerUrl: null, bannerPosition: null, panelImageUrl: null,
         };
     }
 
@@ -242,5 +242,6 @@ export function getDesignData() {
         bannerMode: wld.bannerMode || null,
         bannerUrl: wld.bannerUrl || null,
         bannerPosition: wld.bannerPosition ?? null,
+        panelImageUrl: wld.panelImageUrl || null,
     };
 }

@@ -1,3 +1,4 @@
+import { mergeReviewedSidecar, reconcileSidecar } from './sidecarMerge.js';
 // src/sidecar.js
 // Shared Bedazzler sidecar — ONE JSON file in the user's files holding every
 // piece of Bedazzler-custom metadata that has no home on an ST object.
@@ -58,6 +59,7 @@ const SCHEMA_VERSION = 2;
 // Module state (singletons)
 // ============================================================
 
+let persistedBaseline = null;
 let doc = null;        // in-memory cache of the whole document, null until loaded
 let loadPromise = null; // the in-flight (or settled) load, so callers can await once
 let loaded = false;
@@ -240,6 +242,7 @@ export function ensureSidecarLoaded() {
     loadPromise = (async () => {
         try {
             const fresh = await downloadJSON(FILE_URL);
+            persistedBaseline = structuredClone(fresh);
             if (fresh) {
                 mergeLoadedDocument(fresh);
             } else {
@@ -251,6 +254,7 @@ export function ensureSidecarLoaded() {
                     // never migrate twice.
                     try {
                         await uploadJSON(FILENAME, doc);
+                        persistedBaseline = structuredClone(doc);
                         await deleteFile(OLD_WI_FILENAME);
                         log('migrated WI sidecar → shared sidecar');
                     } catch (e) {
@@ -280,6 +284,9 @@ export function ensureSidecarLoaded() {
 
 /** True once the async load has settled (cache is populated). */
 export function isSidecarLoaded() { return loaded; }
+
+/** Last known durable section, for optimistic import validation only. */
+export function getPersistedSection(key) { return structuredClone(persistedBaseline?.[key] || null); }
 
 // ============================================================
 // Section access — synchronous off the cache
@@ -320,22 +327,35 @@ function queueSave(delay = DEBOUNCE_MS) {
     }, delay);
 }
 
-async function persistPending() {
+async function persistPending(strict = false, validateSaved = null) {
     if (!loaded || !pendingData) return saveInFlight || undefined;
     if (saveInFlight) {
         try { await saveInFlight; } catch { /* the owning save path schedules retry */ }
-        return pendingData ? persistPending() : undefined;
+        return pendingData ? persistPending(strict, validateSaved) : undefined;
     }
 
     const data = pendingData;
     pendingData = null;
-    let failed = false;
-    saveInFlight = uploadJSON(FILENAME, data);
+    let failed = false, failure = null;
+    saveInFlight = (async () => {
+        if (strict) {
+            const saved = await downloadJSON(FILE_URL);
+            validateSaved?.(saved);
+            if (persistedBaseline === null && saved === null) { /* new sidecar */ }
+            else {
+                const merged = mergeReviewedSidecar(persistedBaseline || {}, data, saved || {});
+                reconcileSidecar(data, merged);
+            }
+        }
+        const snapshot = structuredClone(data);
+        await uploadJSON(FILENAME, snapshot);
+        persistedBaseline = snapshot;
+    })();
     try {
         await saveInFlight;
         retryDelayMs = DEBOUNCE_MS;
     } catch (e) {
-        failed = true;
+        failed = true; failure = e;
         logError('save', e?.message);
         if (!pendingData) pendingData = data;
     } finally {
@@ -347,6 +367,7 @@ async function persistPending() {
         if (failed) retryDelayMs = Math.min(retryDelayMs * 2, MAX_RETRY_MS);
         queueSave(delay);
     }
+    if (strict && failure) throw failure;
 }
 
 /** Schedule a debounced write of the whole document. Calls made during startup
@@ -364,12 +385,12 @@ export function scheduleSave() {
 
 /** Flush a pending save immediately (best-effort, async). Used by feature
  *  teardowns that want their write on disk without waiting out the debounce. */
-export function flushSidecar() {
-    if (!pendingData) return saveInFlight?.catch(() => undefined);
-    if (!loaded) return ensureSidecarLoaded().then(() => flushSidecar());
+export function flushSidecar({ strict = false, validateSaved = null } = {}) {
+    if (!pendingData) return strict ? saveInFlight : saveInFlight?.catch(() => undefined);
+    if (!loaded) return ensureSidecarLoaded().then(() => flushSidecar({ strict, validateSaved }));
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = null;
-    return persistPending();
+    return persistPending(strict, validateSaved);
 }
 
 function armUnloadFlush() {

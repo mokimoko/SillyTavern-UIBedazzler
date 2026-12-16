@@ -1932,6 +1932,10 @@ function renderFontFields(p, prefix = '') {
             '0.8em': '0.8em', '0.9em': '0.9em', '1em': '1em (default)', '1.05em': '1.05em',
             '1.1em': '1.1em', '1.15em': '1.15em', '1.2em': '1.2em', '1.3em': '1.3em',
             '1.4em': '1.4em', '1.5em': '1.5em',
+            ...(prefix === 'ui' ? {} : {
+                '1.6em': '1.6em', '1.7em': '1.7em', '1.8em': '1.8em', '1.9em': '1.9em',
+                '2em': '2em', '2.25em': '2.25em', '2.5em': '2.5em', '2.75em': '2.75em', '3em': '3em',
+            }),
         })}
         ${renderFieldRow([
             renderSelectField('Font Weight', `wl-cdm-p-${key('fontWeight')}`, p[key('fontWeight')], {

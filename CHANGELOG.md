@@ -4,6 +4,10 @@ Earlier releases were not recorded here.
 
 ## Unreleased
 
+## 0.1.14 — 2026-12-15
+
+- Raised the maximum font size for Dialogue and Message Text in Chat Design from 1.5em to 3em. Existing font sizes stay the same.
+
 ## 0.1.13 — 2026-12-01
 
 - Fixed hover flashes on Porcelain, Keycaps, and Enamel Side Buttons. Default, Keycaps, Enamel, and Ribbon Tabs now keep a steady hover target at the button edges.

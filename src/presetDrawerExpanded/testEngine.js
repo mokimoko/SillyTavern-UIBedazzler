@@ -1,5 +1,6 @@
 // Send an isolated Test-tab prompt through a selected connection profile.
 
+import { isModelOnlyRef, modelOnlyRequestService } from '../modelOnlyConnections.js';
 import { getContext } from '../../../../../extensions.js';
 import { oai_settings } from '../../../../../openai.js';
 import { compileTestPrompt } from './testPromptContext.js';
@@ -39,10 +40,12 @@ export async function runTestGeneration(opts) {
         samplerOverride = null,
     } = opts || {};
 
-    const profileId = resolveProfileId(profileName);
+    const modelOnly = isModelOnlyRef(profileName);
+    const profileId = modelOnly ? profileName : resolveProfileId(profileName);
     if (!profileId) throw new Error('Pick a connection profile at the top of the Test tab first.');
 
-    const connectionService = getContext()?.ConnectionManagerRequestService;
+    const context = getContext();
+    const connectionService = modelOnly ? modelOnlyRequestService(context, profileId) : context?.ConnectionManagerRequestService;
     if (!connectionService || typeof connectionService.sendRequest !== 'function') {
         throw new Error('Connection Manager is not available in this build.');
     }

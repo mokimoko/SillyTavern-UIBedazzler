@@ -10,6 +10,7 @@
 //   - profiles   : /profile-list slash command (Connection Manager)
 //   - samplers   : WhiteLotus SAMPLER_PRESETS (dynamic import; optional)
 
+import { appendModelOnlyOptions } from '../modelOnlyConnections.js';
 import { getContext } from '../../../../../extensions.js';
 import { getAvailableCharacters, getAvailablePersonas } from '../chatDesign/storage.js';
 import { runTestGeneration } from './testEngine.js';
@@ -487,6 +488,7 @@ async function populateProfiles(el) {
     sel.innerHTML = (Array.isArray(names) && names.length)
         ? names.map((n) => `<option value="${escapeAttr(n)}">${escapeHtml(n)}</option>`).join('')
         : '<option value="">Current connection</option>';
+    appendModelOnlyOptions(sel, getContext());
 }
 
 async function populateSamplers(el) {

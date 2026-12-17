@@ -41,7 +41,7 @@ export const CUSTOM_TOPBAR_HOVER_PRESETS = Object.freeze([
 export const CUSTOM_TOPBAR_SLOTS = Object.freeze([
     Object.freeze({ id: 'left-settings', group: 'Top bar', label: 'Left settings drawer', selector: '#leftNavDrawerIcon::before' }),
     Object.freeze({ id: 'api', group: 'Top bar', label: 'API connections', selector: '#API-status-top::before' }),
-    Object.freeze({ id: 'formatting', group: 'Top bar', label: 'AI response formatting', selector: '.drawer-icon[title="AI Response Formatting"]::before' }),
+    Object.freeze({ id: 'formatting', group: 'Top bar', label: 'AI response formatting / App Assistant', selector: '#advanced-formatting-button .drawer-toggle .drawer-icon::before' }),
     Object.freeze({ id: 'world-info', group: 'Top bar', label: 'World Info', selector: '#WIDrawerIcon::before' }),
     Object.freeze({ id: 'user-settings', group: 'Top bar', label: 'User settings', selector: '.drawer-icon[title="User Settings"]::before' }),
     Object.freeze({ id: 'backgrounds', group: 'Top bar', label: 'Backgrounds', selector: '#backgrounds-drawer-toggle .drawer-icon::before' }),

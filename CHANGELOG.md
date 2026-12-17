@@ -4,6 +4,11 @@ Earlier releases were not recorded here.
 
 ## Unreleased
 
+## 0.1.17 — 2026-12-17
+
+- Customize TauriTavern’s App Assistant button with built-in and custom top bar icon sets. Existing AI response formatting icons apply to the same button.
+- Choose a TauriTavern Model Only connection in the preset drawer’s Test tab.
+
 ## 0.1.16 — 2026-12-17
 
 - Choose which Side Buttons appear and whether their wand-menu links stay visible. Turning off a shortcut restores its link when available. These settings are shared by Chat Design and the extension settings.

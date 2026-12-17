@@ -94,6 +94,7 @@ const DEFAULT_SETTINGS = {
     sideButtonStyle: 'default',
     sideButtonOrientation: 'vertical',
     sideButtonOrder: [],
+    sideButtonPreferences: {},
     sideButtonPosition: null,
     weatherBadgePosition: null,
 

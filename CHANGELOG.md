@@ -4,6 +4,14 @@ Earlier releases were not recorded here.
 
 ## Unreleased
 
+## 0.1.16 — 2026-12-17
+
+- Choose which Side Buttons appear and whether their wand-menu links stay visible. Turning off a shortcut restores its link when available. These settings are shared by Chat Design and the extension settings.
+- Restore the chosen wand links when the Extensions menu reloads.
+
+- The White Lotus side button follows the active preset flower and keeps the lotus for older versions of White Lotus.
+- Fixed the image-library delete confirmation displaying `[object HTMLDivElement]` instead of the file path and warning for banners and panel backgrounds.
+
 ## 0.1.14 — 2026-12-15
 
 - Raised the maximum font size for Dialogue and Message Text in Chat Design from 1.5em to 3em. Existing font sizes stay the same.

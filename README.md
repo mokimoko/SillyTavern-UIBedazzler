@@ -65,11 +65,11 @@ Custom cursors support separate Grab and Grabbing artwork, along with Help, Wait
 
 ## Side Buttons
 
-Under **Interface → Side Buttons** in UI Bedazzler's settings, choose a vertical or horizontal strip and open **Button order** to rearrange buttons with drag handles or arrows. The same controls are available in **Chat Design → Side Buttons**. These choices apply to all characters and are saved automatically.
+Open **Chat Design → Side Buttons → Button visibility and order** to choose which shortcuts appear. Turning off a shortcut restores its wand-menu link when available. With the shortcut on, **Hide wand link** lets you keep or hide that link. Drag the grips or use the arrows to reorder. The same controls appear under **Interface → Side Buttons** in UI Bedazzler's settings. Choices save automatically and apply to all characters.
 
 Choose **Enamel**, **Cut Crystal**, **Ribbon Tabs**, **Porcelain**, **Keycaps**, or **Filmstrip** for glazed, faceted, stitched, ceramic, keyboard, or perforated-film finishes. All follow the active ST theme's colors. Set a global style in extension settings, or assign styles per character under **Chat Design → Side Buttons**.
 
-When Illustration Studio is installed, its image icon opens the scene dialog from the strip, initially before Sprite Variations in the button order. Its Extensions-menu entry is hidden while Side Buttons is enabled and restored when disabled. Sprite Variations appears when the Character Expressions Local Classifier Bridge provides it. You can reorder both buttons normally.
+When Illustration Studio is installed, its image icon opens the scene dialog from the strip, initially before Sprite Variations in the button order. Sprite Variations appears when the Character Expressions Local Classifier Bridge provides it.
 
 Use the grips at either end of the live strip to move it. If a horizontal strip is wider than the screen, scroll through it with the mouse wheel or trackpad. **Reset button order** restores the default sequence without changing its position or style.
 

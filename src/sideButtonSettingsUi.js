@@ -1,14 +1,16 @@
 // Shared layout controls for extension settings and Chat Design.
 import { getSetting } from './settings.js';
-import { getSideButtonChoices, setSideButtonOrder, setSideButtonOrientation } from './sideButtons.js';
+import { getSideButtonChoices, setSideButtonOrder, setSideButtonOrientation, setSideButtonPreference } from './sideButtons.js';
 
 const esc = value => String(value).replace(/[&<>"']/g, char =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
 // Only connected panels participate; no global listeners retain closed modals.
 const panels = new WeakMap();
-function syncPanels() {
-    document.querySelectorAll('.bd-side-layout-settings').forEach(host => panels.get(host)?.());
+function syncPanels(except) {
+    document.querySelectorAll('.bd-side-layout-settings').forEach(host => {
+        if (host !== except) panels.get(host)?.();
+    });
 }
 
 export function mountSideButtonLayoutSettings(host) {
@@ -23,9 +25,9 @@ export function mountSideButtonLayoutSettings(host) {
             </select>
         </label>
         <details class="bd-side-order-details">
-            <summary>Button order</summary>
-            <p class="bd-side-layout-hint">Drag a grip or use the arrows. Order runs top to bottom or left to right. Changes save immediately.</p>
-            <div class="bd-side-order-list" aria-label="Side button order"></div>
+            <summary>Button visibility and order</summary>
+            <p class="bd-side-layout-hint">Switch off a side button to restore its wand link, if available. Drag a grip or use the arrows to reorder.</p>
+            <div class="bd-side-order-list" aria-label="Side buttons"></div>
             <button type="button" class="bd-small-action bd-side-order-reset">Reset button order</button>
             <span class="bd-side-order-status bd-sr-only" role="status"></span>
         </details>`;
@@ -49,7 +51,15 @@ export function mountSideButtonLayoutSettings(host) {
                     title="Drag to reorder ${esc(choice.label)}" aria-label="Drag to reorder ${esc(choice.label)}">
                     <i class="fa-solid fa-grip-vertical" aria-hidden="true"></i>
                 </button>
-                <span class="bd-side-order-name">${esc(choice.label)}${choice.available ? '' : '<small>Not available now</small>'}</span>
+                <input type="checkbox" class="bd-switch bd-switch-sm" data-pref="enabled"
+                    aria-label="Show ${esc(choice.label)} side button" ${choice.enabled ? 'checked' : ''}>
+                <div class="bd-side-order-name">${esc(choice.label)}${choice.available ? '' : '<small>Not available now</small>'}
+                    ${choice.hasWandLink ? `<label class="bd-side-wand-option">
+                        <input type="checkbox" data-pref="hideWand" aria-label="Hide ${esc(choice.label)} wand link"
+                            ${choice.hideWand ? 'checked' : ''} ${choice.enabled ? '' : 'disabled'}>
+                        Hide wand link
+                    </label>` : ''}
+                </div>
                 <button type="button" class="bd-side-order-arrow" data-move="-1"
                     aria-label="Move ${esc(choice.label)} up" title="Move up" ${index === 0 ? 'disabled' : ''}>
                     <i class="fa-solid fa-arrow-up" aria-hidden="true"></i>
@@ -74,6 +84,17 @@ export function mountSideButtonLayoutSettings(host) {
     // Build the list only when requested, including extensions that finish loading later.
     host.querySelector('details').addEventListener('toggle', event => {
         if (event.target.open) renderRows();
+    });
+    list.addEventListener('change', event => {
+        const input = event.target.closest('[data-pref]');
+        if (!input) return;
+        const row = input.closest('[data-id]');
+        setSideButtonPreference(row.dataset.id, input.dataset.pref, input.checked);
+        if (input.dataset.pref === 'enabled') {
+            const wandOption = row.querySelector('[data-pref="hideWand"]');
+            if (wandOption) wandOption.disabled = !input.checked;
+        }
+        syncPanels(host);
     });
     list.addEventListener('click', event => {
         const button = event.target.closest('[data-move]');

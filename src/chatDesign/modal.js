@@ -1091,7 +1091,7 @@ function renderSideButtonStylesView(container) {
                 </select>
             </label>
             <div class="wl-cdm-sb-layout"></div>
-            <div class="wl-cdm-field-hint">Use the small grip beside the live strip to drag it. The strip stays below the top bar automatically. Orientation and button order apply to all characters.</div>
+            <div class="wl-cdm-field-hint">Drag the strip by either grip to move it. Button visibility, order, and orientation apply to all characters.</div>
             <button type="button" class="wl-cdm-btn wl-cdm-btn-ghost" id="wl-cdm-sb-reset-position">
                 <i class="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i>
                 Reset strip position

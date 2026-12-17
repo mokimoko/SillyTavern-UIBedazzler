@@ -572,6 +572,16 @@
     color: var(--bd-text-dim);
 }
 
+.bd-side-wand-option {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 3px;
+    font-size: 11px;
+    color: var(--bd-text-dim);
+}
+.bd-side-wand-option:has(input:disabled) { opacity: 0.6; }
+
 .bd-side-order-grip,
 .bd-side-order-arrow {
     flex: 0 0 28px;
@@ -665,7 +675,7 @@
 }
 
 /* Hide original floating triggers when side buttons replace them */
-.bd-side-btn-hidden {
+.bd-side-btn-hidden:not(:where(#extensionsMenu *)) {
     display: none !important;
 }
 
@@ -678,6 +688,10 @@ body.bd-side-copilot-replaced #scp-dock-icon {
 /* Hide wand menu entries for extensions with active side buttons */
 .bd-wand-hidden {
     display: none !important;
+}
+
+body.bd-restore-story-wand #extensionsMenu :is(#story-manager-input-btn, #story-manager-sidebar-btn) {
+    display: flex !important;
 }
 
 .bd-small-action {

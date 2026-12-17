@@ -176,7 +176,8 @@ export function chooseScopedImage({ avatar = '', role = 'panel', isCurrent = () 
                 const content = document.createElement('div');
                 content.textContent = `Permanently delete this exact file: ${exact.path}? This cannot be undone here. Known in-use references block deletion. Other saved chats, backups, custom CSS or tabs cannot all be checked; any undiscovered references to this URL may break. No other image or assignment will be changed.`;
                 if (exact.kind === 'sprite') content.textContent += ' All-file snapshots found one matching stem across all file types. Keep other tools from editing this folder: the host cannot atomically lock changes made by other processes.';
-                if (!await Popup.show.confirm('Permanently delete image file?', content)) { status.textContent = 'Deletion cancelled.'; return; }
+                // The host interpolates an HTML string. Serialize the text node to keep file paths escaped.
+                if (!await Popup.show.confirm('Permanently delete image file?', content.innerHTML)) { status.textContent = 'Deletion cancelled.'; return; }
                 const result = await deleteLibraryImage(item.url, target, guard, library, prepared);
                 if (!dialog.isConnected) return;
                 if (guard()) items = items.filter(old => old.url !== item.url); else items = [];

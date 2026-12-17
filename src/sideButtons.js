@@ -40,20 +40,10 @@ const BUTTON_REGISTRY = [
     {
         id: 'white-lotus',
         label: 'White Lotus',
-        icon: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none"
-                 stroke="currentColor" stroke-width="1.5"
+        icon: `<svg viewBox="0 0 32 28" width="20" height="20" fill="none" aria-hidden="true"
+                 stroke="currentColor" stroke-width="1.15"
                  stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 13.5c0 1.5.5 3 1.5 3.5" opacity="0.4"/>
-            <path d="M21 13.5c0 1.5-.5 3-1.5 3.5" opacity="0.4"/>
-            <path d="M4.5 11c-.3 2 .3 4.5 2 6 .5.5 1.5.8 2.5.3"/>
-            <path d="M19.5 11c.3 2-.3 4.5-2 6-.5.5-1.5.8-2.5.3"/>
-            <path d="M7 7.5c-.6 2.5-.3 5.5 1.5 7.5.7.7 1.8 1 3.5.5"/>
-            <path d="M17 7.5c.6 2.5.3 5.5-1.5 7.5-.7.7-1.8 1-3.5.5"/>
-            <path d="M12 4c-2 3-3 6-3 8.5S11 16 12 16s3-1 3-3.5S14 7 12 4z"
-                  fill="currentColor" fill-opacity="0.15"/>
-            <circle cx="12" cy="11" r="1.2" fill="currentColor"
-                    fill-opacity="0.5" stroke="none"/>
-            <path d="M12 20v-4"/>
+            <path d="M16 23C10 17 10 10 16 3C22 10 22 17 16 23Z M16 23C9 22 5 15 5 8C8 9 10 10 12 13M16 23C23 22 27 15 27 8C24 9 22 10 20 13M16 23Q5 25 1 14L6 15.5M16 23Q27 25 31 14L26 15.5"/>
         </svg>`,
         detect: () => document.getElementById('wl-trigger-btn'),
         trigger: () => document.getElementById('wl-trigger-btn')?.click(),
@@ -68,6 +58,7 @@ const BUTTON_REGISTRY = [
         trigger: () => openChatDesignModal(),
         hideOriginal: null,
         wandMenuLabel: 'Chat Design',
+        wandMenuId: 'bd_chat_design_wand',
     },
     {
         id: 'illustration-studio',
@@ -77,6 +68,7 @@ const BUTTON_REGISTRY = [
         trigger: () => document.getElementById('illustration-studio-cg-menu')?.click(),
         hideOriginal: null,
         wandMenuLabel: 'Illustration Studio',
+        wandMenuId: 'illustration-studio-cg-menu',
         defaultBefore: 'sprite-variation',
     },
     {
@@ -96,6 +88,7 @@ const BUTTON_REGISTRY = [
         trigger: () => window.SuperAgents?.ui?.openModal(),
         hideOriginal: null,
         wandMenuLabel: 'SuperAgents',
+        wandMenuId: 'superagents-menu-btn',
     },
     {
         id: 'weather-cycle',
@@ -118,6 +111,7 @@ const BUTTON_REGISTRY = [
         trigger: () => window.DynamicEvents?.ui?.openPopup(),
         hideOriginal: null,
         wandMenuLabel: 'Dynamic Events',
+        wandMenuId: 'dynevt_wand_button',
     },
     {
         id: 'simple-summarizer',
@@ -127,6 +121,7 @@ const BUTTON_REGISTRY = [
         trigger: () => window.Summarizer?.openModal(),
         hideOriginal: null,
         wandMenuLabel: 'Summarizer',
+        wandMenuId: 'summarizer-input-btn',
     },
     {
         id: 'story-manager',
@@ -136,6 +131,7 @@ const BUTTON_REGISTRY = [
         trigger: () => window.StoryManager?.openSidebar(),
         hideOriginal: null,
         wandMenuLabel: 'Story Manager',
+        wandMenuId: 'story-manager-sidebar-btn',
     },
     {
         id: 'notebook',
@@ -146,7 +142,7 @@ const BUTTON_REGISTRY = [
         // Notebook can mount its trigger outside the wand menu. Hide by ID
         // so either location is restored when side buttons are disabled.
         hideOriginal: '#openNotebookButton',
-        wandMenuLabel: null,
+        wandMenuId: 'openNotebookButton',
     },
     {
         id: 'scenario-crafter',
@@ -156,6 +152,7 @@ const BUTTON_REGISTRY = [
         trigger: () => window.ScenarioCrafter?.openModal(),
         hideOriginal: null,
         wandMenuLabel: 'Scenario Crafter',
+        wandMenuId: 'scenariocrafter_button',
     },
     {
         id: 'audio-library',
@@ -165,6 +162,7 @@ const BUTTON_REGISTRY = [
         trigger: () => document.getElementById('audio_open_modal_btn')?.click(),
         hideOriginal: null,
         wandMenuLabel: 'Audio Library',
+        wandMenuId: 'audio_open_modal_btn',
     },
     {
         id: 'st-copilot',
@@ -173,7 +171,8 @@ const BUTTON_REGISTRY = [
         detect: () => document.getElementById('scp-dock-icon'),
         trigger: () => document.getElementById('scp-wand-btn')?.click(),
         hideOriginal: '#scp-dock-icon',
-        // No wandMenuLabel — Copilot's wand menu entry stays visible
+        wandMenuId: 'scp-wand-btn',
+        hideWandByDefault: false,
     },
     {
         id: 'authors-note',
@@ -200,14 +199,50 @@ const BUTTON_REGISTRY = [
         // entry in the Extensions menu.
         wandMenuLabel: null,
     },
+    {
+        id: 'response-choices',
+        label: 'Response Choices',
+        icon: '<i class="fa-solid fa-comments"></i>',
+        detect: () => document.getElementById('rc-wand-picker'),
+        trigger: () => document.getElementById('rc-wand-picker')?.click(),
+        wandMenuId: 'rc-wand-picker',
+    },
+    {
+        id: 'scene-cast',
+        label: 'Scene Cast',
+        icon: '<i class="fa-solid fa-users"></i>',
+        detect: () => document.getElementById('scene_cast_button'),
+        trigger: () => document.getElementById('scene_cast_button')?.click(),
+        wandMenuId: 'scene_cast_button',
+    },
 ];
 
 export function getSideButtonChoices() {
+    const preferences = getSetting('sideButtonPreferences');
     return orderSideButtons(BUTTON_REGISTRY, getSetting('sideButtonOrder')).map(def => {
         let available = false;
         try { available = !!def.detect(); } catch { /* extension may still be loading */ }
-        return { id: def.id, label: def.label, available };
+        return {
+            id: def.id, label: def.label, available,
+            enabled: preferences?.[def.id]?.enabled !== false,
+            hasWandLink: Boolean(def.wandMenuId || def.wandMenuLabel),
+            hideWand: shouldHideWandLink(def, preferences),
+        };
     });
+}
+
+function shouldHideWandLink(def, preferences) {
+    return preferences?.[def.id]?.hideWand ?? (def.hideWandByDefault !== false);
+}
+
+export function setSideButtonPreference(id, key, value) {
+    if (!BUTTON_REGISTRY.some(def => def.id === id) || !['enabled', 'hideWand'].includes(key)) return;
+    const preferences = getSetting('sideButtonPreferences');
+    setSetting('sideButtonPreferences', {
+        ...preferences,
+        [id]: { ...preferences?.[id], [key]: value },
+    });
+    if (isActive) buildButtonStrip();
 }
 
 export function setSideButtonOrder(ids) {
@@ -233,6 +268,7 @@ let startupPollTimer = null;
 let startupPollIndex = 0;
 let detectedSignature = '';
 let lateExtensionScanFrame = null;
+let observedWandMenu = null;
 let chatVisibilityListenerInstalled = false;
 const STARTUP_POLL_DELAYS = [250, 500, 1000, 2000, 4000, 8000, 16000, 30000];
 const EXTENSION_TRIGGER_SELECTOR = '#wl-trigger-btn, #st-weather-cycle-toggle, #stmb-memory-boundary-jump, #audio_open_modal_btn, #scp-dock-icon, #openNotebookButton, #illustration-studio-cg-menu, #extensionsMenu, .ce-local-bridge-settings';
@@ -254,7 +290,7 @@ function queueLateExtensionScan() {
         lateExtensionScanFrame = null;
         if (!isActive) return;
         const nextSignature = getDetectedSignature();
-        if (nextSignature !== detectedSignature) buildButtonStrip();
+        if (nextSignature !== detectedSignature || observedWandMenu !== document.getElementById('extensionsMenu')) buildButtonStrip();
     });
 }
 
@@ -332,9 +368,14 @@ function buildButtonStrip() {
     let count = 0;
     let weatherButton = null;
     let superAgentsButton = null;
+    const preferences = getSetting('sideButtonPreferences');
+    const hiddenWandEntries = [];
 
     for (const def of orderSideButtons(BUTTON_REGISTRY, getSetting('sideButtonOrder'))) {
-        if (!def.detect()) continue;
+        if (preferences?.[def.id]?.enabled === false || !def.detect()) continue;
+        if ((def.wandMenuId || def.wandMenuLabel) && shouldHideWandLink(def, preferences)) {
+            hiddenWandEntries.push(def);
+        }
 
         const btn = document.createElement('div');
         btn.className = 'bd-side-btn';
@@ -359,7 +400,7 @@ function buildButtonStrip() {
             document.body.classList.add('bd-side-copilot-replaced');
         }
 
-        // Mirror White Lotus preset-active indicator
+        // Mirror the active preset flower and indicator
         if (def.id === 'white-lotus') {
             mirrorWLActiveState(btn);
         }
@@ -380,6 +421,8 @@ function buildButtonStrip() {
 
     if (count > 0) {
         document.body.appendChild(container);
+        // Story Manager sets both links to display:none whenever any strip exists.
+        document.body.classList.toggle('bd-restore-story-wand', !hiddenWandEntries.some(def => def.id === 'story-manager'));
         detachSideButtonDrag = attachSideButtonDrag(container, dragHandles);
         if (superAgentsButton) attachSAFlyout(superAgentsButton);
         // The anchor must be mounted before the adapter measures its viewport
@@ -391,62 +434,40 @@ function buildButtonStrip() {
     detectedSignature = getDetectedSignature();
 
     // Hide redundant wand menu entries + watch for late additions
-    hideWandMenuItems();
-    observeWandMenu();
+    observeWandMenu(hiddenWandEntries);
     observeLateExtensions();
     observeWeatherCycleSetting();
 }
 
 /**
- * Observe the original WL trigger's .wl-active class
- * and mirror it onto the side button for visual parity.
+ * Newer White Lotus triggers publish a flower when the preset family
+ * changes. Older versions keep the registry's static lotus.
  */
 function mirrorWLActiveState(sideBtn) {
     const orig = document.getElementById('wl-trigger-btn');
     if (!orig) return;
 
+    let lastFlower;
     const sync = () => {
+        const flower = orig.dataset.wlFlower;
+        if (flower && flower !== lastFlower) {
+            const svg = orig.querySelector('svg.wl-lotus-icon');
+            if (svg) {
+                sideBtn.replaceChildren(svg.cloneNode(true));
+                lastFlower = flower;
+            }
+        }
         sideBtn.classList.toggle('bd-side-btn-active',
             orig.classList.contains('wl-active'));
     };
     sync();
 
     const obs = new MutationObserver(sync);
-    obs.observe(orig, { attributes: true, attributeFilter: ['class'] });
+    obs.observe(orig, { attributes: true, attributeFilter: ['class', 'data-wl-flower'] });
     observers.push(obs);
 }
 
 // ── Wand Menu (Extensions Menu) Management ───────────────
-// When side buttons are active, hide redundant wand menu entries
-// for our own extensions. Copilot (no wandMenuLabel) stays visible.
-
-/**
- * Collect the labels we should hide from the wand menu —
- * only for registry entries that are actually detected AND have a label.
- */
-function getWandLabelsToHide() {
-    return BUTTON_REGISTRY
-        .filter(def => def.wandMenuLabel && def.detect())
-        .map(def => def.wandMenuLabel.toLowerCase());
-}
-
-/**
- * Scan #extensionsMenu for items matching our extensions and hide them.
- */
-function hideWandMenuItems() {
-    const menu = document.getElementById('extensionsMenu');
-    if (!menu) return;
-
-    const labels = getWandLabelsToHide();
-    if (!labels.length) return;
-
-    menu.querySelectorAll('.list-group-item').forEach(item => {
-        const text = item.textContent.trim().toLowerCase();
-        if (labels.some(label => text.includes(label))) {
-            item.classList.add('bd-wand-hidden');
-        }
-    });
-}
 
 /**
  * Restore all hidden wand menu entries.
@@ -461,16 +482,28 @@ function showWandMenuItems() {
  * Watch #extensionsMenu for late-added items (extensions that
  * register their wand entry after side buttons are already built).
  */
-function observeWandMenu() {
+function observeWandMenu(entries) {
     const menu = document.getElementById('extensionsMenu');
+    observedWandMenu = menu;
     if (!menu) return;
 
+    const ids = new Set(entries.map(def => def.wandMenuId).filter(Boolean));
+    const labels = new Set(entries.map(def => def.wandMenuLabel?.toLowerCase()).filter(Boolean));
+    const syncLinks = () => {
+        if (!entries.length) return;
+        for (const item of menu.querySelectorAll('.list-group-item, [id]')) {
+            if (ids.has(item.id) || (item.matches('.list-group-item') && labels.has(item.textContent.trim().toLowerCase()))) {
+                item.classList.add('bd-wand-hidden');
+            }
+        }
+    };
+    syncLinks();
     const obs = new MutationObserver(() => {
         if (!isActive) return;
-        hideWandMenuItems();
+        syncLinks();
         queueLateExtensionScan();
     });
-    obs.observe(menu, { childList: true });
+    obs.observe(menu, { childList: true, subtree: true });
     observers.push(obs);
 }
 
@@ -511,7 +544,7 @@ function destroy() {
     detachSideButtonDrag = null;
     const container = document.getElementById(CONTAINER_ID);
     if (container) container.remove();
-    document.body.classList.remove('bd-side-copilot-replaced');
+    document.body.classList.remove('bd-side-copilot-replaced', 'bd-restore-story-wand');
 
     // Tear down the Super Agents hover flyout (panel + timers)
     destroySAFlyout();
@@ -528,6 +561,7 @@ function destroy() {
     // Tear down observers
     observers.forEach(obs => obs.disconnect());
     observers = [];
+    observedWandMenu = null;
     if (lateExtensionScanFrame !== null) {
         cancelAnimationFrame(lateExtensionScanFrame);
         lateExtensionScanFrame = null;
